@@ -1,0 +1,38 @@
+[
+  {
+    "id": "H1",
+    "choice": "c",
+    "reason": "Readers start in a table with a title and status for each concept and can narrow it by folder. The shipped description leaves sorting and row previews unspecified.",
+    "confidence": "high"
+  },
+  {
+    "id": "H2",
+    "choice": "b",
+    "reason": "The layout shrinks neighboring areas to their minimum widths and then folds one pane into a labeled control. The shipped layout caps preview width and gives the record priority regardless of recency.",
+    "confidence": "medium"
+  },
+  {
+    "id": "H3",
+    "choice": "a",
+    "reason": "Typing [^ at the cursor brings up existing footnotes and reuses a Markdown key. The shipped editor displays a chip immediately and on reopening, while this option leaves the key visible. No option matches both entry and display.",
+    "confidence": "medium"
+  },
+  {
+    "id": "H4",
+    "choice": "a",
+    "reason": "Reviewers read the whole concept, reveal evidence on demand and can verify the version or request a correction. The shipped controls sit under the title and the source count opens Details, whereas this option expands individual citations.",
+    "confidence": "medium"
+  },
+  {
+    "id": "H5",
+    "choice": "a",
+    "reason": "The operator opens a completed run, scans a concept list and can follow a link to the current concept. The shipped list reports proposal outcomes. The description gives no indication of a version comparison.",
+    "confidence": "high"
+  },
+  {
+    "id": "H6",
+    "choice": "a",
+    "reason": "Users decide whether to keep or restore individual files and can apply decisions in bulk. Unresolved files remain isolated. The shipped banner lets unrelated recording continue and explains when Keep is unavailable.",
+    "confidence": "medium"
+  }
+]

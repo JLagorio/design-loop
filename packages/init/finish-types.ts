@@ -8,6 +8,7 @@ export type ProductArea = {
 }
 export type ProductReport = {
   engine:string, digest:string, product:string
+  partner?:ReturnType<typeof import('../partner/index.js').partnerSummary>
   baseline:Baseline
   areas:ProductArea[]
   review:{id:string,state:string,files:number,areas:number,roles:{role:string,state:string}[]}

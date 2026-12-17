@@ -4,6 +4,8 @@ import {join,dirname} from 'node:path'
 import {tmpdir} from 'node:os'
 import {test,type TestContext} from 'node:test'
 import {Records} from '../../skills/design-loop/scripts/records.mjs'
+import {partner} from '../../packages/partner/index.js'
+import type {Event} from '../../packages/partner/types.js'
 import {finish} from '../../packages/init/finish.js'
 import {dispatchInit,initialize} from '../../packages/init/index.js'
 import {surveyStatus} from '../../packages/init/survey.js'
@@ -103,8 +105,31 @@ test('only two completed current assignments can verify the sample, even with a 
   assert.deepEqual(collected.review.roles.map(r=>r.state),['pass','pass'])
   assert.ok((await dispatch()).ok)
   const summary=await finish(root)
-  assert.equal(summary.ok,true)
+  assert.equal(summary.review.state,'verified')
+  assert.equal(summary.partner.review.complete,false)
+  assert.equal(summary.ok,false,'the sample alone cannot certify product judgment')
   assert.equal(summary.runtime,'not-assessed')
+  // With both gates satisfied, the integrated strict check must also be reachable.
+  const input='.design-loop/test-response.json'
+  let head:string|null=null
+  async function record(event:Event) {
+    put(input,JSON.stringify({revision:summary.digest,head,event}))
+    const result=await partner(root,{input,write:true})
+    assert.ok('head' in result)
+    head=result.head
+    return result
+  }
+  for(const [question,answer] of Object.entries({actor:'Borrower',job:'Reserve a book',outcome:'One active hold',constraints:'Allow cancellation'}))
+    await record({kind:'answer',question,answer,source:'owner',evidence:[]})
+  const evidence=[{file:'apps/console/src/Librarian.tsx',line:1}]
+  const plan=await record({kind:'proposal',evidence,item:{title:'Reserve in place',workflow:'Reserve copy',score:95,
+    reason:'Avoid repeated holds',hypothesis:'Clear status reduces retries',metric:'Duplicate holds',traits:['context'],
+    options:['inline','form','drawer','sheet'].map(id=>({id,title:'Review in '+id,benefits:['context'],costs:['speed'],
+      risk:'Missed hold status',steps:['Choose copy','Check status']}))}})
+  for (const {role} of plan.review.assignments)
+    await record({kind:'review',subject:plan.review.subject,role,reviewer:'separate-'+role,verdict:'pass',
+      critique:'Synthetic review of '+role,counterexample:'Synthetic exception for '+role,evidence})
+  assert.equal((await finish(root,{write:true})).ok,true)
   put(run.packets[0].resultPath,'{}')
   const changed=await finish(root)
   assert.equal(changed.ok,false)

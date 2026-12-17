@@ -1,0 +1,32 @@
+[
+  {
+    "id": "F1",
+    "actual": "A strip on the page links up to three concepts and opens the knowledge side panel for more. It disappears when empty. The panel distinguishes concepts learned from the page from those about it, lists overlaps once under About, and can show related material when nothing is directly about the page.",
+    "evidence": ["src/knowledge/KnowledgeStrip.test.tsx:23-105", "src/knowledge/PageKnowledge.test.tsx:86-173", "e2e/one-workspace.spec.ts:24-52"]
+  },
+  {
+    "id": "F2",
+    "actual": "The proposal opens its target page, where the same card explains that the target changed. Approval is disabled. The reviewer can ask the assistant for a fresh proposal carrying the original rationale without deciding the old one, or reject with a reason.",
+    "evidence": ["e2e/proposals.spec.ts:50-99", "src/status/ProposalCard.test.tsx:195-232"]
+  },
+  {
+    "id": "F3",
+    "actual": "The second window shows a banner explaining that another window is recording, refuses knowledge writes and pauses background learning. It offers Reopen vault to restart recording once the other window releases it. Status is checked again on rescan.",
+    "evidence": ["src/app/RecordingBanner.tsx:7-75", "src/app/RecordingBanner.test.tsx:53-106", "src/agent/useJobRunner.test.tsx:719-785"]
+  },
+  {
+    "id": "F4",
+    "actual": "The user message and conversation title show a short action label with the page name. The page appears once in context. The message retains the full underlying instructions and retry resends them while keeping the short label.",
+    "evidence": ["e2e/one-workspace.spec.ts:103-122", "src/agent/useAgentChat.test.tsx:153-175"]
+  },
+  {
+    "id": "F5",
+    "actual": "The Agents roster explains that an off-duty agent runs only on request. An explicit pause has its own status and an event trigger counts as active even without a schedule. Selecting the agent opens its own page with only its runs and opens run details there.",
+    "evidence": ["e2e/fleet.spec.ts:220-229", "e2e/fleet.spec.ts:255-271", "src/status/AgentRoster.test.tsx:121-127", "src/pages/AgentsPage.test.tsx:136-149"]
+  },
+  {
+    "id": "F6",
+    "actual": "Rename updates the collection metadata on the overview page and refreshes the listing. A distinct collection name can differ from the page title. Removal clears the collection declaration, keeps the overview as an ordinary page with its prose and preserves all folder contents. Any leftover collection marker is removed and failures are surfaced.",
+    "evidence": ["src/app/listActions.ts:206-227", "src/app/listActions.ts:239-279", "src/app/listActions.test.ts:53-125"]
+  }
+]

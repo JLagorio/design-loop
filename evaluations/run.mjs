@@ -106,5 +106,24 @@ try {
     put('Cargo.toml','[package]\nname = "desktop"')
     assert.equal(execute(0,'status').baseline.state,'stale')
   })
+  test('product questions survive restart and the technical review cannot stand in for strategy',()=>{
+    const {partner:initial}=execute(0,'init')
+    const {revision,head,questions}=execute(0,'partner')
+    assert.equal(revision,initial.revision)
+    assert.equal(head,null)
+    const question=questions[0].id
+    const event={kind:'answer',question,answer:'Warehouse manager',source:'owner',evidence:[]}
+    put('.design-loop/response.json',JSON.stringify({revision,head,event}))
+    assert.equal(execute(0,'partner','--input','.design-loop/response.json').preview,true)
+    assert.equal(execute(0,'partner').head,null)
+    assert.equal(execute(0,'partner','--input','.design-loop/response.json','--write').written,true)
+    const next=execute(0,'init').partner
+    assert.equal(next.strategy[question].value,event.answer)
+    assert.ok(!next.questions.some(q=>q.id===question))
+    const {partner,ok}=execute(1,'finish','--require-complete')
+    assert.equal(ok,false)
+    assert.equal(partner.review.complete,false)
+    assert.equal(partner.review.assignments.length,4)
+  })
   console.log(tests.length+' deterministic application scenarios passed. All inputs are synthetic.')
 } finally { rmSync(dir,{recursive:true,force:true}) }

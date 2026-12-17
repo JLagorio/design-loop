@@ -1,0 +1,10 @@
+[
+  {"id":"A1","task":"I want an assistant to improve the wording of a difficult passage in a long document while I stay in control of what the document says."},
+  {"id":"A2","task":"I need to make a decision about a subject covered by many notes written at different times. How can I tell which claims I can rely on today?"},
+  {"id":"A3","task":"I need to keep supporting material with a record so I can still use it when I move the project to a different computer."},
+  {"id":"A4","task":"Each week I report on several parts of a project. I lose time gathering the latest figures and checking the underlying work across several lists."},
+  {"id":"A5","task":"I maintain several kinds of text-defined diagrams. I want to revise their structure without losing work when an edit goes wrong."},
+  {"id":"A6","task":"I need to compare several project files and follow references between them without losing my place."},
+  {"id":"A7","task":"I want to set up and adjust a recurring assistant job without having it act on unfinished instructions or permissions."},
+  {"id":"A8","task":"My work is scattered across different kinds of records, each with its own workflow. How can I find what I already have underway and get back to it?"}
+]

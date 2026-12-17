@@ -1,0 +1,50 @@
+[
+  {
+    "id": "A1",
+    "choice": "a",
+    "confidence": "high",
+    "reason": "The writer reviews individual edits and chooses which to apply. The popover applies the selected changes together."
+  },
+  {
+    "id": "A2",
+    "choice": "c",
+    "confidence": "medium",
+    "reason": "The thread gives a subject-wide synthesis with disputes separated from settled claims and explicit source coverage. It includes more sections than the short cited answer describes."
+  },
+  {
+    "id": "A3",
+    "choice": "a",
+    "confidence": "high",
+    "reason": "The picker copies files into the vault and writes relative paths directly to the record. The attachments folder is shared across the vault."
+  },
+  {
+    "id": "A4",
+    "choice": "b",
+    "confidence": "high",
+    "reason": "One dashboard combines calculated totals with live views from several lists. The description leaves weekly filtering and drill-down unspecified."
+  },
+  {
+    "id": "A5",
+    "choice": "b",
+    "confidence": "medium",
+    "reason": "Across diagram types, the code editor retains the last valid rendering and identifies the line with an error. Supported flowcharts also start in a visual editor."
+  },
+  {
+    "id": "A6",
+    "choice": "c",
+    "confidence": "high",
+    "reason": "Splitting tab groups keeps files side by side and links open in their originating pane. A reader can leave one pane in place without an explicit pin."
+  },
+  {
+    "id": "A7",
+    "choice": "a",
+    "confidence": "medium",
+    "reason": "Jobs start paused, and the user can configure permissions and timing before activation. The editor also holds unsaved changes, but the description gives no separate published version for comparison."
+  },
+  {
+    "id": "A8",
+    "choice": "b",
+    "confidence": "high",
+    "reason": "The active status group brings records from different workflows into one list, and each row opens its record."
+  }
+]

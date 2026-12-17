@@ -1,0 +1,26 @@
+[
+  {
+    "id": "F1",
+    "task": "A project lead is reading a launch plan and wants to find what the workspace already knows in connection with that plan. Some plans have many connections and others have none. How should the lead discover and explore them?"
+  },
+  {
+    "id": "F2",
+    "task": "An agent proposed a revision to a policy. Before the reviewer got to it, a teammate edited the policy. How should the reviewer handle the pending proposal?"
+  },
+  {
+    "id": "F3",
+    "task": "A user opens the same vault in two windows. Only one window at a time can record changes to shared knowledge. What should happen in the second window while work continues and when the first window closes?"
+  },
+  {
+    "id": "F4",
+    "task": "A writer uses a built-in action on a page to ask the assistant for a revision. The request fails and the writer comes back to the conversation later. How should they recognize the request and try again?"
+  },
+  {
+    "id": "F5",
+    "task": "A team lead expected a particular agent to work overnight. Several agents work in this workspace. How should the lead find out when this agent works and check what it has actually run?"
+  },
+  {
+    "id": "F6",
+    "task": "A project folder has an overview page with written instructions and several documents. The overview page also defines a collection. A coordinator wants to rename the collection and later retire it when the project ends. How should these actions affect the workspace?"
+  }
+]

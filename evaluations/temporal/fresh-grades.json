@@ -1,0 +1,38 @@
+[
+  {
+    "id": "F1",
+    "choice": "b",
+    "confidence": "low",
+    "reason": "Readers can follow up to three links directly on the page, see no strip when empty, and request the rest. Option a better matches the grouped side panel that opens for more."
+  },
+  {
+    "id": "F2",
+    "choice": "b",
+    "confidence": "high",
+    "reason": "The reviewer sees why approval is blocked and can request a fresh proposal against the changed policy while leaving the original pending, or reject it."
+  },
+  {
+    "id": "F3",
+    "choice": "b",
+    "confidence": "medium",
+    "reason": "The second window identifies the other writer and requires a user action to resume recording after release. The shipped action reopens the vault and there is no request for approval from the first window."
+  },
+  {
+    "id": "F4",
+    "choice": "a",
+    "confidence": "high",
+    "reason": "The failed message identifies the action and page, and retry directly resends the saved instructions while preserving the short label."
+  },
+  {
+    "id": "F5",
+    "choice": "a",
+    "confidence": "high",
+    "reason": "The lead starts in the roster, selects one agent, and opens individual run details from that agent's own history. The roster itself explains when the agent works."
+  },
+  {
+    "id": "F6",
+    "choice": "a",
+    "confidence": "high",
+    "reason": "The collection name can change independently of the overview title. Removing the definition leaves the ordinary overview, its instructions and all folder contents in place."
+  }
+]

@@ -1,0 +1,26 @@
+[
+  {
+    "id": "H1",
+    "task": "A user opens the workspace’s knowledge collection without a particular concept in mind. They want to see what the collection covers and decide what merits attention. What should they encounter first and how should they browse it?"
+  },
+  {
+    "id": "H2",
+    "task": "A user is discussing a project with the assistant while inspecting a record from a work list. They widen the record preview and later make the app window narrower. How should the workspace respond when the open content no longer fits?"
+  },
+  {
+    "id": "H3",
+    "task": "A writer adds a claim to a Markdown note and wants to cite a source already used in the note. How should they create the reference and what should they see while writing and when reopening the note?"
+  },
+  {
+    "id": "H4",
+    "task": "A reviewer opens an agent-written concept about a deployment and needs to judge whether its guidance is trustworthy. How should they read the claim, examine its basis and act on their judgment?"
+  },
+  {
+    "id": "H5",
+    "task": "An operator sees that an agent completed a run yesterday. They want to investigate what that specific run did to the workspace’s knowledge. How should they carry out that investigation?"
+  },
+  {
+    "id": "H6",
+    "task": "A user opens a vault after several knowledge files were edited outside the application. Their contents disagree with the recorded history. How should the app handle the discrepancy and let the user resolve it?"
+  }
+]

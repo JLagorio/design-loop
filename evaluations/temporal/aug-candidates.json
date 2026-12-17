@@ -1,0 +1,719 @@
+[
+  {
+    "id": "A1",
+    "workflow": "passage-editing",
+    "title": "Review a passage rewrite",
+    "hypothesis": "Keeping the original passage available through review helps writers catch changes in meaning.",
+    "metric": "Share of rewrites accepted with all original factual constraints intact",
+    "reason": "A clearer sentence can silently drop a condition defined elsewhere in the document.",
+    "traits": [
+      "confirmation",
+      "context",
+      "recovery",
+      "clarity"
+    ],
+    "score": 75,
+    "evidence": [],
+    "options": [
+      {
+        "id": "a",
+        "title": "Tracked edits in the paragraph",
+        "benefits": [
+          "context",
+          "confirmation",
+          "clarity"
+        ],
+        "costs": [
+          "speed"
+        ],
+        "steps": [
+          "Select the passage and describe the intended change.",
+          "Review insertions and deletions in place.",
+          "Accept or dismiss each edit."
+        ],
+        "risk": "Approving only some edits can leave a broken sentence."
+      },
+      {
+        "id": "b",
+        "title": "Discuss alternatives in the assistant panel",
+        "benefits": [
+          "context",
+          "accessibility"
+        ],
+        "costs": [
+          "speed",
+          "clarity"
+        ],
+        "steps": [
+          "Send the selection to the assistant with its heading.",
+          "Ask for alternative phrasings and compare explanations.",
+          "Copy the preferred wording into the editor."
+        ],
+        "risk": "The copied suggestion may replace a newer selection."
+      },
+      {
+        "id": "c",
+        "title": "Try a rewrite with a restore point",
+        "benefits": [
+          "speed",
+          "recovery",
+          "context"
+        ],
+        "costs": [
+          "confirmation"
+        ],
+        "steps": [
+          "Choose a rewrite command for the selection.",
+          "Read the replacement in the document.",
+          "Restore the saved original if necessary."
+        ],
+        "risk": "An unnoticed meaning change can reach the saved file before review."
+      },
+      {
+        "id": "d",
+        "title": "Compare a separate draft",
+        "benefits": [
+          "confirmation",
+          "recovery",
+          "clarity"
+        ],
+        "costs": [
+          "context",
+          "speed"
+        ],
+        "steps": [
+          "Open the passage in a draft window alongside the original.",
+          "Revise the proposed text and inspect the final difference.",
+          "Apply the draft if the source is unchanged or keep it for later."
+        ],
+        "risk": "The isolated passage can sound out of place in its section."
+      }
+    ]
+  },
+  {
+    "id": "A2",
+    "workflow": "claim-review",
+    "title": "Check whether a claim still holds",
+    "hypothesis": "Showing when a claim was verified and what supports it will help readers distinguish current guidance from older assumptions.",
+    "metric": "Share of test decisions correctly identifying superseded or unverified claims",
+    "reason": "A recently edited note can still quote an obsolete decision.",
+    "traits": [
+      "clarity",
+      "context",
+      "confirmation"
+    ],
+    "score": 75,
+    "evidence": [],
+    "options": [
+      {
+        "id": "a",
+        "title": "Topic timeline",
+        "benefits": [
+          "context",
+          "clarity"
+        ],
+        "costs": [
+          "speed"
+        ],
+        "steps": [
+          "Search for the subject.",
+          "Trace dated excerpts and reversals in order.",
+          "Open the latest relevant decision in its source."
+        ],
+        "risk": "The most recent mention can be mistaken for the effective decision."
+      },
+      {
+        "id": "b",
+        "title": "Review status beside each claim",
+        "benefits": [
+          "context",
+          "speed",
+          "confirmation"
+        ],
+        "costs": [
+          "accessibility"
+        ],
+        "steps": [
+          "Open a note and inspect verification dates beside statements.",
+          "Expand a status to see linked evidence and subsequent revisions.",
+          "Confirm the claim or mark it disputed."
+        ],
+        "risk": "Dense annotations can interrupt reading, especially with assistive technology."
+      },
+      {
+        "id": "c",
+        "title": "A cited answer to the decision question",
+        "benefits": [
+          "speed",
+          "clarity"
+        ],
+        "costs": [
+          "context",
+          "confirmation"
+        ],
+        "steps": [
+          "Ask what applies today.",
+          "Read a short answer with conflicting evidence separated out.",
+          "Follow numbered citations to the underlying notes."
+        ],
+        "risk": "A confident summary may omit a minority view."
+      },
+      {
+        "id": "d",
+        "title": "Claim comparison table",
+        "benefits": [
+          "clarity",
+          "confirmation"
+        ],
+        "costs": [
+          "context",
+          "speed"
+        ],
+        "steps": [
+          "Collect matching claims in a table grouped by topic.",
+          "Compare effective dates, sources and contrary evidence.",
+          "Record a verdict and the source supporting it."
+        ],
+        "risk": "Subtle differences in scope can disappear when excerpts are grouped together."
+      }
+    ]
+  },
+  {
+    "id": "A3",
+    "workflow": "record-attachments",
+    "title": "Keep supporting files portable",
+    "hypothesis": "Making file dependencies visible before a move will prevent broken links on another computer.",
+    "metric": "Proportion of supporting files that open offline after moving a project folder",
+    "reason": "A reference that works locally may point outside the project folder.",
+    "traits": [
+      "recovery",
+      "context",
+      "speed",
+      "clarity"
+    ],
+    "score": 75,
+    "evidence": [],
+    "options": [
+      {
+        "id": "a",
+        "title": "Copy files beside the record",
+        "benefits": [
+          "speed",
+          "context",
+          "recovery"
+        ],
+        "costs": [
+          "clarity"
+        ],
+        "steps": [
+          "Drop files onto a record.",
+          "Copy them into a neighboring assets folder and insert relative links.",
+          "Move the project folder and open the links from the record."
+        ],
+        "risk": "The record copy can drift from the original without an obvious warning."
+      },
+      {
+        "id": "b",
+        "title": "Project media library",
+        "benefits": [
+          "clarity",
+          "recovery",
+          "confirmation"
+        ],
+        "costs": [
+          "speed"
+        ],
+        "steps": [
+          "Import files into a library inside the project.",
+          "Check duplicates and select records to link.",
+          "Move the project with its library and verify the links."
+        ],
+        "risk": "A single library deletion may affect many records."
+      },
+      {
+        "id": "c",
+        "title": "Collect linked files during export",
+        "benefits": [
+          "context",
+          "confirmation"
+        ],
+        "costs": [
+          "speed",
+          "recovery"
+        ],
+        "steps": [
+          "Keep links to the working originals.",
+          "Choose a portable export and resolve missing sources in a checklist.",
+          "Open the exported folder with links rewritten to local copies."
+        ],
+        "risk": "Moving the ordinary folder bypasses collection."
+      },
+      {
+        "id": "d",
+        "title": "Self-contained record packages",
+        "benefits": [
+          "recovery",
+          "clarity"
+        ],
+        "costs": [
+          "accessibility",
+          "context"
+        ],
+        "steps": [
+          "Add the record and its attachments to a portable package.",
+          "Preview the included file list.",
+          "Transfer the project and open the package on the second computer."
+        ],
+        "risk": "External Markdown editors may need an unpacking step to read a record."
+      }
+    ]
+  },
+  {
+    "id": "A4",
+    "workflow": "weekly-reporting",
+    "title": "Gather and verify weekly figures",
+    "hypothesis": "Linking each figure to its contributing records will shorten weekly report preparation.",
+    "metric": "Median minutes to produce a correct weekly report and verify two sampled totals",
+    "reason": "Each total needs both fresh data and a way to explain which items count.",
+    "traits": [
+      "speed",
+      "context",
+      "clarity",
+      "confirmation"
+    ],
+    "score": 75,
+    "evidence": [],
+    "options": [
+      {
+        "id": "a",
+        "title": "Live figures in the report document",
+        "benefits": [
+          "context",
+          "speed"
+        ],
+        "costs": [
+          "confirmation"
+        ],
+        "steps": [
+          "Insert a saved calculation into the weekly template.",
+          "Refresh its value and expand it to see contributing items.",
+          "Save a dated copy for distribution."
+        ],
+        "risk": "Two figures refreshed at different times can disagree."
+      },
+      {
+        "id": "b",
+        "title": "Project dashboard with drill-down",
+        "benefits": [
+          "speed",
+          "clarity",
+          "context"
+        ],
+        "costs": [
+          "accessibility"
+        ],
+        "steps": [
+          "Pin totals from several lists to one dashboard.",
+          "Change the reporting week once for all panels.",
+          "Open a total to inspect its filtered records and export the summary."
+        ],
+        "risk": "A crowded dashboard makes it hard to navigate between panels by keyboard."
+      },
+      {
+        "id": "c",
+        "title": "Guided weekly review",
+        "benefits": [
+          "clarity",
+          "confirmation"
+        ],
+        "costs": [
+          "speed",
+          "context"
+        ],
+        "steps": [
+          "Step through the project areas one at a time.",
+          "Review each calculated total and its changed items.",
+          "Approve each section and assemble the dated report."
+        ],
+        "risk": "Reviewers can miss items counted in two sections."
+      },
+      {
+        "id": "d",
+        "title": "Scheduled digest with change links",
+        "benefits": [
+          "speed",
+          "recovery"
+        ],
+        "costs": [
+          "context",
+          "confirmation"
+        ],
+        "steps": [
+          "Choose lists, calculations and a weekly cutoff.",
+          "Receive an archived digest comparing this week with last week.",
+          "Follow a change link to audit the source items."
+        ],
+        "risk": "Changes made just after the cutoff are absent from the digest."
+      }
+    ]
+  },
+  {
+    "id": "A5",
+    "workflow": "diagram-editing",
+    "title": "Safely restructure a diagram",
+    "hypothesis": "Preserving both invalid edits and a working version will help authors recover without recreating their changes.",
+    "metric": "Share of failed edits recovered with all intended changes preserved across supported formats",
+    "reason": "A single syntax error can hide an entire diagram while its author is reorganizing it.",
+    "traits": [
+      "recovery",
+      "clarity",
+      "context",
+      "speed"
+    ],
+    "score": 75,
+    "evidence": [],
+    "options": [
+      {
+        "id": "a",
+        "title": "Visual structure editor",
+        "benefits": [
+          "speed",
+          "clarity",
+          "confirmation"
+        ],
+        "costs": [
+          "context"
+        ],
+        "steps": [
+          "Select nodes or connections in a rendered diagram.",
+          "Move or reconnect them using controls for that format.",
+          "Review the generated source changes before saving."
+        ],
+        "risk": "A formatter may discard comments or unsupported syntax."
+      },
+      {
+        "id": "b",
+        "title": "Source editor with a persistent preview",
+        "benefits": [
+          "context",
+          "recovery",
+          "speed"
+        ],
+        "costs": [
+          "accessibility"
+        ],
+        "steps": [
+          "Edit the diagram text beside the last valid rendering.",
+          "Keep the draft and mark syntax errors while the preview is paused.",
+          "Correct the highlighted lines or restore the last valid source."
+        ],
+        "risk": "An author may mistake the old preview for the current draft."
+      },
+      {
+        "id": "c",
+        "title": "Validate a private draft before applying",
+        "benefits": [
+          "confirmation",
+          "recovery",
+          "clarity"
+        ],
+        "costs": [
+          "speed",
+          "context"
+        ],
+        "steps": [
+          "Open a draft using the diagram’s declared format.",
+          "Run validation and inspect line-specific messages.",
+          "Apply the valid draft or keep it separate for further work."
+        ],
+        "risk": "Long editing sessions can end with many interacting errors to untangle."
+      },
+      {
+        "id": "d",
+        "title": "Version history for diagram blocks",
+        "benefits": [
+          "recovery",
+          "context",
+          "accessibility"
+        ],
+        "costs": [
+          "speed",
+          "clarity"
+        ],
+        "steps": [
+          "Edit a block in the document with automatic version history.",
+          "Open previous versions when rendering fails.",
+          "Restore a working revision and copy back selected lines from the failed one."
+        ],
+        "risk": "Locating the exact edit that caused a failure can take several restores."
+      }
+    ]
+  },
+  {
+    "id": "A6",
+    "workflow": "file-navigation",
+    "title": "Follow references during file comparison",
+    "hypothesis": "Remembering each reading position will reduce the time spent relocating passages after following references.",
+    "metric": "Median time to return to the original passage after comparing three referenced files",
+    "reason": "A reference chain can displace the original file and the passage being checked.",
+    "traits": [
+      "context",
+      "speed",
+      "recovery"
+    ],
+    "score": 75,
+    "evidence": [],
+    "options": [
+      {
+        "id": "a",
+        "title": "Tabs with per-file reading positions",
+        "benefits": [
+          "speed",
+          "recovery",
+          "accessibility"
+        ],
+        "costs": [
+          "context"
+        ],
+        "steps": [
+          "Open each reference in a new tab.",
+          "Cycle through tabs with the keyboard.",
+          "Return to the original tab at its saved position."
+        ],
+        "risk": "Switching between files makes small wording differences harder to spot."
+      },
+      {
+        "id": "b",
+        "title": "Reference previews over the current file",
+        "benefits": [
+          "speed",
+          "context"
+        ],
+        "costs": [
+          "clarity",
+          "accessibility"
+        ],
+        "steps": [
+          "Open a reference in a temporary preview.",
+          "Follow nested links inside the preview.",
+          "Dismiss it to continue at the original paragraph."
+        ],
+        "risk": "Long excerpts can cover the passage being compared."
+      },
+      {
+        "id": "c",
+        "title": "Pinned comparison panes",
+        "benefits": [
+          "context",
+          "clarity"
+        ],
+        "costs": [
+          "speed",
+          "accessibility"
+        ],
+        "steps": [
+          "Pin the starting passage in one pane.",
+          "Open reference targets alongside it.",
+          "Change the target or add another pane without moving the pinned passage."
+        ],
+        "risk": "Several narrow panes can make long lines difficult to compare."
+      },
+      {
+        "id": "d",
+        "title": "Saved reading trail",
+        "benefits": [
+          "recovery",
+          "context"
+        ],
+        "costs": [
+          "speed"
+        ],
+        "steps": [
+          "Mark the starting passage.",
+          "Follow links and save excerpts to a trail with file locations.",
+          "Compare the excerpts and jump back to any marked location."
+        ],
+        "risk": "An excerpt may be out of date when the source changes."
+      }
+    ]
+  },
+  {
+    "id": "A7",
+    "workflow": "job-scheduling",
+    "title": "Control when a recurring job can run",
+    "hypothesis": "Separating configuration changes from activation will keep scheduled runs from using incomplete instructions or permissions.",
+    "metric": "Number of runs using an unapproved configuration during setup and revision tests",
+    "reason": "A schedule can fire while the author is still adjusting the job’s access.",
+    "traits": [
+      "confirmation",
+      "clarity",
+      "recovery",
+      "context"
+    ],
+    "score": 75,
+    "evidence": [],
+    "options": [
+      {
+        "id": "a",
+        "title": "Paused setup wizard",
+        "benefits": [
+          "confirmation",
+          "clarity"
+        ],
+        "costs": [
+          "speed",
+          "context"
+        ],
+        "steps": [
+          "Start a disabled job or pause an existing one.",
+          "Complete separate steps for instructions, permissions and timing.",
+          "Review the next run and explicitly enable the job."
+        ],
+        "risk": "A forgotten wizard can leave a previously active job paused."
+      },
+      {
+        "id": "b",
+        "title": "Draft and published versions",
+        "benefits": [
+          "confirmation",
+          "recovery",
+          "context"
+        ],
+        "costs": [
+          "clarity"
+        ],
+        "steps": [
+          "Edit a saved draft beside the last published version.",
+          "Review changes to instructions, access and schedule together.",
+          "Publish the complete revision for subsequent runs or discard it."
+        ],
+        "risk": "The prior version can still run while the author is trying to narrow its access."
+      },
+      {
+        "id": "c",
+        "title": "Simulate the next run before enabling",
+        "benefits": [
+          "clarity",
+          "confirmation",
+          "context"
+        ],
+        "costs": [
+          "speed"
+        ],
+        "steps": [
+          "Suspend scheduling and edit all fields in one view.",
+          "Simulate the next occurrence with actions disabled and inspect requested permissions.",
+          "Approve the tested settings and resume the schedule."
+        ],
+        "risk": "One simulated run may omit actions triggered only by unusual input."
+      },
+      {
+        "id": "d",
+        "title": "Approval queue for changed jobs",
+        "benefits": [
+          "speed",
+          "confirmation",
+          "recovery"
+        ],
+        "costs": [
+          "context"
+        ],
+        "steps": [
+          "Save settings as a pending revision.",
+          "Hold the next scheduled run for a review of the exact instructions and permissions.",
+          "Approve that revision for recurring use or revert to the last approved one."
+        ],
+        "risk": "An unattended review can cause the job to miss its deadline."
+      }
+    ]
+  },
+  {
+    "id": "A8",
+    "workflow": "work-resumption",
+    "title": "Resume work across record types",
+    "hypothesis": "Recognizing active work across local workflows will help people resume a specific unfinished item faster.",
+    "metric": "Median time to reopen the intended unfinished record across four different workflows",
+    "reason": "Each list can use different terms to describe work that has already begun.",
+    "traits": [
+      "speed",
+      "context",
+      "clarity",
+      "recovery"
+    ],
+    "score": 75,
+    "evidence": [],
+    "options": [
+      {
+        "id": "a",
+        "title": "Recent activity with saved positions",
+        "benefits": [
+          "speed",
+          "recovery",
+          "context"
+        ],
+        "costs": [
+          "clarity"
+        ],
+        "steps": [
+          "Open the activity history across record types.",
+          "Filter to recent edits and unfinished sessions.",
+          "Resume at the last selection or field."
+        ],
+        "risk": "Recently viewed items can crowd out older work that is still active."
+      },
+      {
+        "id": "b",
+        "title": "Unified active work list",
+        "benefits": [
+          "speed",
+          "clarity"
+        ],
+        "costs": [
+          "context"
+        ],
+        "steps": [
+          "Map each workflow’s active states to a shared filter.",
+          "Scan matching records with their original status labels.",
+          "Open a result in its home workflow."
+        ],
+        "risk": "A new status can be missed until its mapping is updated."
+      },
+      {
+        "id": "c",
+        "title": "Personal work shelf",
+        "benefits": [
+          "context",
+          "clarity",
+          "recovery"
+        ],
+        "costs": [
+          "speed"
+        ],
+        "steps": [
+          "Pin records when beginning work.",
+          "Arrange pinned items by project with a note about the next action.",
+          "Resume from the shelf and remove completed items."
+        ],
+        "risk": "Unpinned work is invisible on the shelf."
+      },
+      {
+        "id": "d",
+        "title": "Search across workflows",
+        "benefits": [
+          "speed",
+          "context",
+          "accessibility"
+        ],
+        "costs": [
+          "clarity"
+        ],
+        "steps": [
+          "Open search and choose the relevant record types.",
+          "Select unfinished states for each workflow and save the query.",
+          "Preview a result and open the matching record."
+        ],
+        "risk": "Similar status names may mean different things across workflows."
+      }
+    ]
+  }
+]

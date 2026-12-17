@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto'
-import {linkSync,lstatSync,mkdtempSync,realpathSync,rmSync,writeFileSync} from 'node:fs'
-import {basename,join} from 'node:path'
+import {publish} from './publish.js'
+import {partnerSummary} from '../partner/index.js'
+import {basename} from 'node:path'
 import {Records} from '../../skills/design-loop/scripts/records.mjs'
 import {productRoot} from '../core/config.js'
 import {viewManifest} from '../store/index.js'
@@ -52,31 +53,6 @@ function reviewStatus(db:Records,planPath:string,digest:string,files:string[],ar
   return review
 }
 
-// A fulfilled report is immutable. A concurrent writer may only win with the same bytes.
-function publish(root:string,path:string,body:string) {
-  const parent=join(root,'.design-loop/reports')
-  if (!lstatSync(parent).isDirectory()||realpathSync(parent)!==parent) throw Error('Unsafe reports folder')
-  const matches=()=>{
-    const bytes=read(root,path)
-    if (bytes && !bytes.equals(Buffer.from(body))) throw Error('Existing product report differs. Preserve it before retrying.')
-    return !!bytes
-  }
-  if (matches()) return false
-  const temp=mkdtempSync(join(parent,'.publish-'))
-  try {
-    if (realpathSync(temp)!==temp) throw Error('Reports folder changed')
-    const file=join(temp,'report')
-    writeFileSync(file,body,{flag:'wx',mode:0o600})
-    try {linkSync(file,join(root,path))}
-    catch (err) {
-      if ((err as NodeJS.ErrnoException).code==='EEXIST' && matches()) return false
-      throw err
-    }
-  } finally {rmSync(temp,{force:true,recursive:true})}
-  if (!matches()) throw Error('Missing report after publication')
-  return true
-}
-
 export async function finish(root:string,options:{write?:boolean}={}) {
   root=productRoot(root)
   const status=await initStatus(root)
@@ -118,12 +94,14 @@ export async function finish(root:string,options:{write?:boolean}={}) {
   const investigation=unsupported?'unsupported':gaps.length?'partial':'complete'
   if (review.state!=='verified') gaps.push('Independent sample review is '+review.state+'.')
   gaps.push('A source account does not establish runtime behavior. Verify rendered journeys separately.')
-  const data:ProductReport={product:basename(root),digest,engine:baseline.engine,baseline,areas,learning,review,
+  const partner=partnerSummary(root,baseline)
+  if (!partner.review.complete) gaps.push(...partner.review.blockers)
+  const data:ProductReport={partner,product:basename(root),digest,engine:baseline.engine,baseline,areas,learning,review,
     survey:survey.counts,investigation,gaps}
   const body=renderProductReport(data)
   const path='.design-loop/reports/product-'+hash(body)+'.html'
   const written=options.write?publish(root,path,body):false
-  return {engine:baseline.engine,digest,ok:investigation==='complete'&&review.state==='verified',
+  return {engine:baseline.engine,digest,partner,ok:partner.review.complete&&investigation==='complete'&&review.state==='verified',
     investigation,coverage:ledger.coverage,survey:survey.counts,review,runtime:'not-assessed',gaps,
     remaining:survey.remaining,report:options.write?path:null,written}
 }

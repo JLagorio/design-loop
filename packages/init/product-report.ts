@@ -91,6 +91,31 @@ function priorities(areas:ProductArea[],findings:Finding[]) {
     <div class="cards">${items.join('')}</div></section>`
 }
 
+function productDecisions(brief:ProductReport['partner']) {
+  if(!brief) return ''
+  const {review,questions,priorities,strategy,counts}=brief
+  const cards=priorities.map((o,i)=>`<article>
+    <div class="eyebrow">0${i+1} · ${text(o.state)}</div><h3>${text(o.title)}</h3>
+    <p>${text(o.hypothesis)}</p>${named('Why here',o.reason)}${named('How to measure',o.metric)}
+    ${named(o.changed?'Choice changed by prior decisions':'Candidate to test',o.recommendation??'No safe recommendation')}
+    <p>${text(o.explanation)}</p><div class="refs">${o.evidence.map(site).join(' ')}</div>
+    <p>${code(o.id)}</p></article>`).join('')
+  return `<section id="decisions"><h2>Product decisions</h2>
+    <p class="lead">${qty(counts.open,'open opportunity','open opportunities')} · ${qty(counts.changed,'ranking changed by feedback','rankings changed by feedback')} · ${qty(counts.stale,'stale record')}</p>
+    <p>First choices on unfamiliar workflows · ${number(brief.accuracy.unseen.paired)} scored ·
+      ${number(brief.accuracy.unseen.coldHits)} matched without preferences ·
+      ${number(brief.accuracy.unseen.learnedHits)} matched with preferences.
+      This measures agreement with recorded selections. Verify user outcomes separately.</p>
+    <p>Product review · ${review.complete?'complete':'open'} · ${review.assignments.map(a=>text(a.role)+' '+text(a.state)).join(' · ')}</p>
+    ${review.disagreements.map(d=>named('Challenge from '+text(d.role),d.critique+' '+d.counterexample)).join('')}
+    ${review.priorChallenges.length?'<details><summary>Earlier challenges to recheck · '+number(review.priorChallenges.length)+'</summary>'+review.priorChallenges.map(d=>named(text(d.role),d.critique)).join('')+'</details>':''}
+    <dl class="metrics">${Object.entries(strategy).map(([name,fact])=>metric(text(fact.status),text(name))).join('')}</dl>
+    ${Object.entries(strategy).map(([name,fact])=>named(text(name),fact.value)).join('')}
+    ${questions.length?'<h3>Questions to resolve</h3>'+questions.map(q=>named(text(q.prompt),q.why)+'<div class="refs">'+q.evidence.map(site).join(' ')+'</div>').join(''):''}
+    ${cards?'<h3>What to test</h3><p>These hypotheses need a comparison with the existing experience. Ask for a trial by opportunity ID.</p><div class="cards">'+cards+'</div>':''}
+  </section>`
+}
+
 function traceSample(t:WorkflowTrace) {
   const calls=[...t.writes,...t.nativeCalls]
   const effect=calls.find(c=>c.event.file===t.file)??calls[0]
@@ -467,6 +492,7 @@ export function renderProductReport(data:ProductReport):string {
   <div class="notice${reviewed?' recorded':''}"><strong>Independent review · ${text(r.state)}.</strong>
     ${reviewed?'The receipt applies only to the reviewed sample.':'Independent sign-off remains open.'}
     The source survey does not certify runtime behavior. <a href="#review">See review limits</a></div>
+  ${productDecisions(data.partner)}
   ${priorities(data.areas,b.findings)}
   ${survey(data)}
   ${structure(data)}

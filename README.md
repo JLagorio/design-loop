@@ -1,8 +1,8 @@
 # Design Loop
 
-**1.0.0 · Product and frontend audits for Codex, Claude Code, Gemini CLI and Antigravity.**
+**2.0.0 · Product discovery, design decisions and frontend audits for Codex, Claude Code, Gemini CLI and Antigravity.**
 
-Install once in your coding client. Open an application and run **Design Loop init**. The bundled engine inspects the selected checkout, generates an offline report with source locations and prepares a review plan. The agent compares distinct product areas, shared controls and architecture. A feature deep dive is a separate request. Existing application code and owner notes stay in place.
+Install once in your coding client. Open an application and run **Design Loop init**. The bundled engine inspects the selected checkout, generates an offline report with source locations and prepares a review plan. The agent checks the most consequential assumptions with you, compares workflows and design alternatives, and challenges its recommendation with separate reviewers. A feature deep dive is a separate request. Existing application code and owner notes stay in place.
 
 The engine uses an existing Node runtime (22.18+ on the 22 line or 24.11+). There is no Python installer, app dependency, hosted service, or package install in the target repository.
 
@@ -21,13 +21,19 @@ Use the native plugin manager in a profile that can access this repository. Loca
 
 Use a fresh session in the **target application**. The Codex and Gemini names are intentionally qualified. If Claude has a command collision, use `/design-loop:design-loop`. Native clients may prompt for trust. Select only an approved source.
 
+## What changes after feedback
+
+Ask the plugin to **init**. Expect a question about the work someone is trying to finish, backed by specific paths in the project. For example, two screens can call the same save operation while only one asks for a final commitment. Whether they serve the same job changes which design to try. Unanswered assumptions stay open.
+
+The [product partner](skills/design-loop/references/partner.md) keeps project-local answers, research plans, prioritized opportunities, trade-offs, owner decisions and challenges. Ask to explore a priority for four alternatives and an offline trial. A separate decision forecast can compare future owner choices with and without past preferences. Check [the evaluation](docs/longitudinal.md) and [historical replay](docs/temporal.md) for evidence and limits. The engine uses explicit rules and feedback. Your client supplies the model, conversation and reviewers.
+
 ## What a complete init looks like
 
-**Upgrading from an earlier version?** [Refresh the installed copy](docs/working-guide.md#upgrade-an-existing-install) in your client. Open a fresh session in the target application. Keep your existing notes, review evidence and cache. Run the qualified init command above. Expect **1.0.0**, eligible versus scanned counts, omitted areas and an application-wide summary. A few feature-specific review packets alone mean initialization is incomplete.
+**Upgrading from an earlier version?** [Refresh the installed copy](docs/working-guide.md#upgrade-an-existing-install) in your client. Open a fresh session in the target application. Keep your existing notes, review evidence and cache. Run the qualified init command above. Expect **2.0.0**, eligible versus scanned counts, omitted areas and an application-wide summary. A few feature-specific review packets alone mean initialization is incomplete.
 
 The scanner processes **every eligible batch**. The default 256 files and 8 MiB are batch targets. One larger file gets a batch of its own. Review the per-file ledger for exclusions and parse failures.
 
-The agent then works through each production area. Look in `.design-loop/reports/current/` for all six generated notes, `areas/` for detailed references, and `knowledge/` for the host's source-backed investigation. A current baseline can still have pending areas. Ask for **survey** to see what remains. The [progress checker](docs/survey.md) checks references and structure. Independent reviewers still need to challenge the interpretation.
+The agent then works through each production area. Look in `.design-loop/reports/current/` for all six generated notes, `areas/` for detailed references, and `knowledge/` for the host's source-backed investigation. A current baseline can still have pending areas. Ask for **survey** to see what remains. The [progress checker](docs/survey.md) checks references and structure. Finish also requires a supported actor, job, outcome and constraints, a viable lead and distinct product, research, design and engineering reviews. Unavailable answers or reviewers leave a partial report.
 
 Start with the [product report](docs/finish.md) linked by the agent. Search checked tasks, observed behavior, consequences, risks, tests and missing evidence across the product. Review status and source coverage are separate. If you see only a file count or two notes, the host stopped early. Ask it to **resume the product survey through finish**.
 
@@ -37,6 +43,7 @@ Use `audit` for a read-only evaluation. For a blank project or an unsupported UI
 
 | Request after the skill name | Expected result |
 | --- | --- |
+| `partner` | See strategy gaps, the ranked backlog, decision history, unanswered questions and current review assignments. |
 | `finish` | Check the current source accounts and independent review. Ask to save the report for an updated offline copy. |
 | `survey` | Which areas have current source checks, stale observations or open questions. |
 | `audit how people recover a failed save` | Prioritized findings, evidence and unknowns. No edits. |

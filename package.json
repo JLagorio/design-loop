@@ -1,6 +1,6 @@
 {
   "name": "design-loop",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Product discovery, design analysis, independently reviewed delivery and learning",
   "private": true,
   "type": "module",
@@ -25,7 +25,9 @@
     "test": "node --import tsx --test tests/*.test.mjs tests/engine/*.test.ts",
     "test:browser": "node --import tsx --test tests/engine/browser.test.ts",
     "evaluate": "node evaluations/run.mjs",
-    "check": "npm run check:types && npm run check:dist && npm test && npm run evaluate",
+    "evaluate:partner": "node --import tsx evaluations/longitudinal.mjs",
+    "evaluate:temporal": "node --import tsx evaluations/temporal.mjs",
+    "check": "npm run check:types && npm run check:dist && npm test && npm run evaluate && npm run evaluate:partner && npm run evaluate:temporal",
     "dl": "node skills/design-loop/scripts/engine.mjs"
   }
 }

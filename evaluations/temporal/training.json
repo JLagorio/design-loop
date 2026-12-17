@@ -1,0 +1,107 @@
+[
+  {
+    "kind": "decision",
+    "workflow": "delete-saved-view",
+    "trait": "confirmation",
+    "direction": "prefer",
+    "when": ["recovery", "clarity"],
+    "reason": "Inferred from the saved view tests. Deletion loses filters, columns, sorting and grouping without an in-app undo. The dialog names the view and waits for a second action before deleting it.",
+    "evidence": [
+      {"file": "src/views/ViewTabs.test.tsx", "line": 120},
+      {"file": "src/views/ViewTabs.test.tsx", "line": 123},
+      {"file": "src/views/ViewTabs.test.tsx", "line": 128}
+    ]
+  },
+  {
+    "kind": "decision",
+    "workflow": "remove-database-property",
+    "trait": "confirmation",
+    "direction": "prefer",
+    "when": ["recovery", "clarity"],
+    "reason": "Inferred from the column menu plan and tests. A menu action affects the schema for every record of that type and recovery requires Git. The app asks for confirmation before writing the change.",
+    "evidence": [
+      {"file": "docs/superpowers/plans/2026-07-29-cerebro-m9.2-columns-as-properties.md", "line": 60},
+      {"file": "src/views/TableView.test.tsx", "line": 727},
+      {"file": "src/views/TableView.test.tsx", "line": 733},
+      {"file": "src/views/TableView.test.tsx", "line": 752}
+    ]
+  },
+  {
+    "kind": "decision",
+    "workflow": "check-review-queue",
+    "trait": "clarity",
+    "direction": "prefer",
+    "when": ["recovery"],
+    "reason": "Inferred from the review section plan and tests. If the ledger cannot be read, the message identifies the failed queue so the reviewer knows that pending decisions may still exist.",
+    "evidence": [
+      {"file": "docs/superpowers/plans/2026-08-14-cerebro-m33-status-hub-fleet.md", "line": 440},
+      {"file": "src/knowledge/BaseItself.test.tsx", "line": 363},
+      {"file": "src/knowledge/BaseItself.test.tsx", "line": 374}
+    ]
+  },
+  {
+    "kind": "decision",
+    "workflow": "inspect-agent-run-history",
+    "trait": "clarity",
+    "direction": "prefer",
+    "when": ["recovery"],
+    "reason": "Inferred from the fleet acceptance criteria and tests. A missing runtime database gets a message about unreadable run history. Only a successful empty read warrants saying that nothing ran.",
+    "evidence": [
+      {"file": "docs/superpowers/plans/2026-08-14-cerebro-m33-status-hub-fleet.md", "line": 550},
+      {"file": "src/status/FleetSection.test.tsx", "line": 153},
+      {"file": "src/status/FleetSection.test.tsx", "line": 164}
+    ]
+  },
+  {
+    "kind": "decision",
+    "workflow": "compose-assistant-message",
+    "trait": "context",
+    "direction": "prefer",
+    "when": ["accessibility"],
+    "reason": "Inferred from the chat input tests. Escape dismisses a suggestion menu while preserving the exact draft, including a partially typed link.",
+    "evidence": [
+      {"file": "src/agent/ChatInput.test.tsx", "line": 69},
+      {"file": "src/agent/ChatInput.test.tsx", "line": 86},
+      {"file": "src/agent/ChatInput.test.tsx", "line": 91}
+    ]
+  },
+  {
+    "kind": "decision",
+    "workflow": "edit-nested-filter",
+    "trait": "context",
+    "direction": "prefer",
+    "when": ["accessibility"],
+    "reason": "Inferred from a documented regression and its test. Escape dismisses the value list while keeping the surrounding filter editor open so keyboard users can continue editing.",
+    "evidence": [
+      {"file": "src/views/FilterChips.test.tsx", "line": 319},
+      {"file": "src/views/FilterChips.test.tsx", "line": 342},
+      {"file": "src/views/FilterChips.test.tsx", "line": 353}
+    ]
+  },
+  {
+    "kind": "decision",
+    "workflow": "access-folder-options",
+    "trait": "accessibility",
+    "direction": "prefer",
+    "when": ["context"],
+    "reason": "Inferred from the file tree tests. Folder actions remain in the tab order and become visible on focus, giving keyboard users access to controls associated with a particular row.",
+    "evidence": [
+      {"file": "src/components/FileTree.test.tsx", "line": 170},
+      {"file": "src/components/FileTree.test.tsx", "line": 172},
+      {"file": "src/components/FileTree.test.tsx", "line": 179}
+    ]
+  },
+  {
+    "kind": "decision",
+    "workflow": "navigate-table-rows",
+    "trait": "accessibility",
+    "direction": "prefer",
+    "when": ["context"],
+    "reason": "Inferred from the table tests. The keyboard cursor reveals the active row's controls and moves that reveal with the user even though focus stays on the grid.",
+    "evidence": [
+      {"file": "src/views/TableCellChrome.test.tsx", "line": 147},
+      {"file": "src/views/TableCellChrome.test.tsx", "line": 150},
+      {"file": "src/views/TableCellChrome.test.tsx", "line": 164}
+    ]
+  }
+]

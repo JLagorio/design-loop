@@ -1,0 +1,32 @@
+[
+  {
+    "id": "H1",
+    "actual": "The default Concepts view is a collection-style table grouped by folder. Each row shows one status alongside the concept title and supporting metadata. Users can narrow to a folder or start a review from the header.",
+    "evidence": "afd653d (2026-09-30), src/pages/KnowledgePage.tsx:213-232,316-350,484-531 and e2e/knowledge.spec.ts:269-307,444-465."
+  },
+  {
+    "id": "H2",
+    "actual": "The workspace keeps both panels visible by limiting the preview to the room beside chat, shrinking other areas to minimum widths and switching the sidebar to an icon rail. When both panels still cannot fit, the record stays visible and the assistant stays active behind a labeled tab. Selecting the tab closes the preview and returns to chat.",
+    "evidence": "afd653d (2026-09-30), src/app/shellLayout.ts:23-43,106-164,204-215 and e2e/shell-layout.spec.ts:166-210,365-418."
+  },
+  {
+    "id": "H3",
+    "actual": "Typing [^ opens a menu of numbered sources and existing footnotes. Choosing a source or finishing a plain-text [^id] marker inserts an inline citation chip immediately. Markdown keeps its original identifier and the chip is reconstructed on load. Markers inside styled text and code stay literal.",
+    "evidence": "afd653d (2026-09-30), src/editor/MarkdownEditor.tsx:477-493, src/editor/citations.ts:140-162,193-224 and src/editor/citationInput.ts:5-28,75-105,150-168."
+  },
+  {
+    "id": "H4",
+    "actual": "The concept opens as an editable document. A review bar beneath the title shows status and author, offers verification and an assistant revision or recheck, and opens the initially closed Details panel from the source count. Verification is tied to the version the reviewer saw.",
+    "evidence": "afd653d (2026-09-30), src/pages/DocPage.tsx:910-931, src/knowledge/ConceptReviewBar.tsx:98-126,249-306, src/knowledge/ConceptPage.test.tsx:83-102,139-173 and e2e/knowledge.spec.ts:46-66."
+  },
+  {
+    "id": "H5",
+    "actual": "Opening a run shows a Knowledge section listing the concepts targeted by that run’s proposals, with each proposal outcome and a link to the concept. The list is recovered from the ledger by run ID. Missing records are distinguished from a recorded run with no changes.",
+    "evidence": "afd653d (2026-09-30), src/status/RunDetailPanel.tsx:34-91, src-tauri/src/knowledge.rs:781-833 and e2e/one-workspace.spec.ts:124-141."
+  },
+  {
+    "id": "H6",
+    "actual": "Ordinary discrepancies isolate the affected files and leave the rest of the vault recording. A banner identifies each file and its issue, offers Keep for eligible edits and Restore with confirmation and backup, and supports bulk decisions for a recorded divergence. Files that cannot be kept remain listed with the reason.",
+    "evidence": "afd653d (2026-09-30), src/app/ReconciliationBanner.tsx:15-34,92-156, src-tauri/src/ledger/reconcile.rs:753-799,878-894 and e2e/reconciliation.spec.ts:29-56."
+  }
+]

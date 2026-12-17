@@ -1,0 +1,344 @@
+[
+  {
+    "id": "H1",
+    "workflow": "Browse knowledge",
+    "title": "Choose a starting view for the knowledge collection",
+    "hypothesis": "Readers can choose a useful concept without a search term if the opening view shows both the scope of the collection and reasons to read further.",
+    "metric": "Share of first visits in which a reader can describe two areas of coverage and pick a concept worth reading within one minute",
+    "score": 75,
+    "reason": "A newcomer needs a sense of the whole collection while deciding where to spend time.",
+    "evidence": [],
+    "traits": ["clarity", "context", "speed", "accessibility"],
+    "options": [
+      {
+        "id": "a",
+        "title": "Open a directory of topics",
+        "benefits": ["clarity", "accessibility"],
+        "costs": ["speed"],
+        "steps": [
+          "Show topic headings with concept counts, examples and the number awaiting review. Include uncategorized concepts.",
+          "Expand a heading to browse short summaries, then open a concept and return to the same expanded section."
+        ],
+        "risk": "A reader who classifies a concept differently may have to open several sections."
+      },
+      {
+        "id": "b",
+        "title": "Lead with a reading queue",
+        "benefits": ["speed", "clarity"],
+        "costs": ["context"],
+        "steps": [
+          "Show recent changes and concepts awaiting review as cards, each with a topic and a reason for inclusion.",
+          "Read the next card, skip it or switch to all concepts to explore beyond the queue."
+        ],
+        "risk": "Topics with stable guidance rarely appear in the opening view."
+      },
+      {
+        "id": "c",
+        "title": "Start with a sortable catalog",
+        "benefits": ["speed", "accessibility", "recovery"],
+        "costs": ["clarity"],
+        "steps": [
+          "List every concept by title with topic, review status and last change in a keyboard-navigable table.",
+          "Filter by topic or status, sort the results and preview a row without losing the selection or filters."
+        ],
+        "risk": "Several similar titles can be hard to distinguish until the reader previews each row."
+      },
+      {
+        "id": "d",
+        "title": "Explore clusters of related concepts",
+        "benefits": ["context", "clarity"],
+        "costs": ["accessibility", "speed"],
+        "steps": [
+          "Show a map of linked concepts with labeled clusters, review markers and a separate area for unlinked entries.",
+          "Select a cluster to see its concepts, then follow a connection or open a summary. Offer the connections as a list as well."
+        ],
+        "risk": "Dense clusters can be difficult to navigate at high zoom or with a keyboard."
+      }
+    ]
+  },
+  {
+    "id": "H2",
+    "workflow": "Resize the workspace",
+    "title": "Decide what stays visible when a record, list and conversation compete for space",
+    "hypothesis": "Users can continue the conversation after a resize if they can locate the same record and recover their draft and list position.",
+    "metric": "Share of resize tasks completed with the original record selected and the unsent message intact, without reopening the record",
+    "score": 75,
+    "reason": "The user is actively comparing a record and a conversation, and the window can change size independently of the preview.",
+    "evidence": [],
+    "traits": ["context", "accessibility", "recovery", "speed"],
+    "options": [
+      {
+        "id": "a",
+        "title": "Keep the list fixed and float the record over it",
+        "benefits": ["speed", "recovery"],
+        "costs": ["context"],
+        "steps": [
+          "Let the preview cover more of the list as the user drags it wider, leaving the assistant docked.",
+          "When the two panels cannot fit side by side, let the preview fill the window. Escape returns to the conversation and selected row with the draft intact."
+        ],
+        "risk": "At the smallest width, consulting the conversation hides the record."
+      },
+      {
+        "id": "b",
+        "title": "Reallocate width and fold away the least recently used pane",
+        "benefits": ["context", "recovery"],
+        "costs": ["clarity"],
+        "steps": [
+          "Give the preview the requested width by shrinking adjacent panes to readable minimums, then folding the least recently used one into a labeled button.",
+          "Apply the same rule on window resize. Keep focus in the active pane, preserve drafts and scroll positions, and restore folded panes as space returns."
+        ],
+        "risk": "The same drag can hide different panes depending on where the user last worked."
+      },
+      {
+        "id": "c",
+        "title": "Stack the record and conversation",
+        "benefits": ["context", "accessibility"],
+        "costs": ["speed"],
+        "steps": [
+          "Once the preview would squeeze the conversation below a readable width, move the conversation below the record and give each a height control.",
+          "On narrower windows, replace the list with a return control showing the selected row. Restore the columns when the window widens."
+        ],
+        "risk": "A short window leaves little vertical space for long records and messages, increasing scrolling."
+      },
+      {
+        "id": "d",
+        "title": "Switch to tabs at the width limit",
+        "benefits": ["accessibility", "clarity", "recovery"],
+        "costs": ["context", "speed"],
+        "steps": [
+          "When a drag or resize reaches the minimum combined width, show List, Record and Assistant tabs with the active pane selected.",
+          "Let users switch by keyboard and preserve each tab’s state. Return to the saved pane widths when they fit."
+        ],
+        "risk": "Comparing a message with a record requires repeated tab changes."
+      }
+    ]
+  },
+  {
+    "id": "H3",
+    "workflow": "Cite a source in Markdown",
+    "title": "Reuse a source at a new claim",
+    "hypothesis": "A writer can cite the intended source more reliably if they can recognize it during insertion and verify the reference after reopening the file.",
+    "metric": "Share of repeat citations that resolve to the intended source after reopening the Markdown file without creating a duplicate source entry",
+    "score": 75,
+    "reason": "The writer knows the source is already present and wants to keep composing while making the new reference durable.",
+    "evidence": [],
+    "traits": ["speed", "clarity", "context", "confirmation"],
+    "options": [
+      {
+        "id": "a",
+        "title": "Complete a Markdown footnote at the cursor",
+        "benefits": ["speed", "context"],
+        "costs": ["clarity"],
+        "steps": [
+          "When the writer types [^, offer existing footnote keys with a snippet of each definition. Enter inserts the selected marker and reuses its definition.",
+          "Show the literal key in the editor, including after reopening. In reading view, show a numbered reference that jumps to the shared footnote."
+        ],
+        "risk": "A writer unfamiliar with footnote syntax may never discover the suggestions."
+      },
+      {
+        "id": "b",
+        "title": "Pick from the note’s source list",
+        "benefits": ["clarity", "confirmation", "accessibility"],
+        "costs": ["speed"],
+        "steps": [
+          "Open Cite from the toolbar or a shortcut, inspect titles and destinations used in this note, and confirm a source.",
+          "Insert a Markdown reference link backed by one shared definition. Display its short source label inline and reconstruct the label and destination from the file on reopen."
+        ],
+        "risk": "The picker interrupts typing even when the writer knows the exact source."
+      },
+      {
+        "id": "c",
+        "title": "Copy a citation from an earlier claim",
+        "benefits": ["confirmation", "context"],
+        "costs": ["speed", "recovery"],
+        "steps": [
+          "Find the earlier claim, inspect its citation and choose Copy citation. Paste at the new claim to reuse its Markdown marker.",
+          "Show the marker as a compact link beside each claim. On reopen, resolve both links from the same source definition and flag a missing definition."
+        ],
+        "risk": "Looking for the earlier passage can cause the writer to lose their place in a long note."
+      },
+      {
+        "id": "d",
+        "title": "Keep a numbered bibliography beside the draft",
+        "benefits": ["speed", "clarity"],
+        "costs": ["accessibility", "context"],
+        "steps": [
+          "Pin a list of the note’s sources beside the text. Use the insert button or number shortcut on a row to cite it at the caret.",
+          "Show the source number while writing. Save a stable Markdown footnote key and rebuild the numbers from first use each time the note opens."
+        ],
+        "risk": "The list reduces writing space, and reordered claims can change familiar shortcut numbers."
+      }
+    ]
+  },
+  {
+    "id": "H4",
+    "workflow": "Review a knowledge concept",
+    "title": "Connect a judgment about deployment guidance to its supporting evidence",
+    "hypothesis": "A reviewer can distinguish supported instructions from outdated ones when the relevant passage and source version are easy to compare.",
+    "metric": "Share of reviews that identify a deliberately outdated deployment step and record the correct source for the judgment",
+    "score": 75,
+    "reason": "A valid source for one deployment instruction may provide no support for another instruction in the same concept.",
+    "evidence": [],
+    "traits": ["confirmation", "context", "clarity", "recovery"],
+    "options": [
+      {
+        "id": "a",
+        "title": "Read the concept with expandable citations",
+        "benefits": ["context", "speed"],
+        "costs": ["confirmation"],
+        "steps": [
+          "Show the full concept with inline citations. Expand any citation for the supporting excerpt, source date and link to the original.",
+          "Verify the concept version from the end of the article or select a questionable passage and request a correction."
+        ],
+        "risk": "A single verification action can cover claims whose sources the reviewer never opened."
+      },
+      {
+        "id": "b",
+        "title": "Walk through a checklist of claims",
+        "benefits": ["confirmation", "clarity", "recovery"],
+        "costs": ["context", "speed"],
+        "steps": [
+          "Show one claim at a time with quoted evidence, the source revision and a link to the original. Explicitly mark missing support.",
+          "Mark each claim supported, disputed or undecided. Save progress and review the unresolved claims before submitting the verdict."
+        ],
+        "risk": "A claim read in isolation can lose a qualification stated earlier in the article."
+      },
+      {
+        "id": "c",
+        "title": "Compare the concept and its sources side by side",
+        "benefits": ["context", "confirmation"],
+        "costs": ["accessibility"],
+        "steps": [
+          "Keep the full concept visible while selecting a claim opens the cited document at the matching lines, with its revision and surrounding text.",
+          "Attach a dispute to the selected lines or record verification against the current concept and source revisions."
+        ],
+        "risk": "Moving between two independently scrolling documents is difficult at high magnification."
+      },
+      {
+        "id": "d",
+        "title": "Review changes since the last verified version",
+        "benefits": ["speed", "recovery", "clarity"],
+        "costs": ["context", "confirmation"],
+        "steps": [
+          "Lead with changed instructions and changed source passages. For a first review, include the whole concept.",
+          "Open a change to inspect its evidence, then accept the revision or ask the agent to restore or revise the disputed guidance."
+        ],
+        "risk": "Unchanged instructions can escape scrutiny even when the deployment environment has changed."
+      }
+    ]
+  },
+  {
+    "id": "H5",
+    "workflow": "Investigate an agent run",
+    "title": "Trace one completed run’s effect on knowledge",
+    "hypothesis": "An operator can attribute edits correctly when they can distinguish a run’s recorded changes from later edits to the same files.",
+    "metric": "Share of investigations that identify every concept changed by the selected run without attributing later edits to it",
+    "score": 75,
+    "reason": "The operator starts with a known run and needs to understand its effects even if those concepts have since changed.",
+    "evidence": [],
+    "traits": ["context", "clarity", "confirmation", "speed"],
+    "options": [
+      {
+        "id": "a",
+        "title": "Open a change summary from the completed run",
+        "benefits": ["speed", "clarity"],
+        "costs": ["context"],
+        "steps": [
+          "Select yesterday’s run to see its task, time and a list of concepts grouped by creation, revision and removal.",
+          "Expand a concept to compare the run’s first and last recorded versions, then open the current concept separately."
+        ],
+        "risk": "Grouping changes by concept hides the order of intermediate edits and reversals."
+      },
+      {
+        "id": "b",
+        "title": "Filter knowledge history to the run",
+        "benefits": ["context", "confirmation"],
+        "costs": ["clarity"],
+        "steps": [
+          "Follow a link from the run to knowledge history with its run identifier applied as a visible filter.",
+          "Inspect each recorded edit and its before-and-after text. Temporarily reveal neighboring activity from other runs or people while keeping the selected run highlighted."
+        ],
+        "risk": "Several writes to one concept can make it hard to count the distinct concepts affected."
+      },
+      {
+        "id": "c",
+        "title": "Replay the run through its activity log",
+        "benefits": ["context", "clarity"],
+        "costs": ["speed"],
+        "steps": [
+          "Open the run transcript at its first knowledge action and step through reads, proposed edits, failed attempts and successful writes in order.",
+          "Expand any successful write for the persisted change and follow its link to the affected concept at that point in time."
+        ],
+        "risk": "A long transcript can require many steps to reconstruct the final effect."
+      },
+      {
+        "id": "d",
+        "title": "Browse a read-only view of the affected collection",
+        "benefits": ["confirmation", "recovery", "context"],
+        "costs": ["speed", "accessibility"],
+        "steps": [
+          "From the run, open a historical copy of the knowledge browser scoped to concepts touched by that run, including entries for removals.",
+          "Switch between each concept immediately before and after its recorded edits, or compare with today. Exit to return to the selected run."
+        ],
+        "risk": "Repeatedly switching versions makes small textual edits harder to detect and compare."
+      }
+    ]
+  },
+  {
+    "id": "H6",
+    "workflow": "Reconcile external knowledge edits",
+    "title": "Resolve disagreement between Markdown files and recorded history",
+    "hypothesis": "Users can reconcile external changes safely when both versions remain recoverable and the effect of each decision is visible.",
+    "metric": "Share of multi-file discrepancies resolved to the user’s intended versions with both original copies recoverable and history matching the resulting files",
+    "score": 75,
+    "reason": "Opening the vault alone does not establish whether an outside edit was intentional. Different files may warrant different decisions.",
+    "evidence": [],
+    "traits": ["recovery", "confirmation", "clarity", "context"],
+    "options": [
+      {
+        "id": "a",
+        "title": "Review discrepancies before continuing",
+        "benefits": ["confirmation", "clarity"],
+        "costs": ["speed", "context"],
+        "steps": [
+          "On open, show a comparison for each mismatch and preserve both versions. Offer to record the disk copy, restore the recorded copy or leave the file pending.",
+          "Summarize planned writes, recheck that files have not changed and apply confirmed decisions together. Keep pending files read-only."
+        ],
+        "risk": "A large batch delays entry to the workspace before the user has seen the surrounding project."
+      },
+      {
+        "id": "b",
+        "title": "Record outside edits as unverified revisions",
+        "benefits": ["speed", "context", "recovery"],
+        "costs": ["confirmation"],
+        "steps": [
+          "Keep the disk files in place and append clearly labeled external revisions to history, preserving the previous contents and clearing verification on affected versions.",
+          "Show an import receipt with per-file comparisons. Let the user review a revision or restore the previous contents as another recorded revision."
+        ],
+        "risk": "An unintended external edit becomes the current unverified revision before anyone has reviewed it."
+      },
+      {
+        "id": "c",
+        "title": "Keep the last recorded versions visible and stage outside edits",
+        "benefits": ["recovery", "confirmation", "context"],
+        "costs": ["clarity"],
+        "steps": [
+          "Preserve the outside copies untouched and serve a read-only view of the last recorded versions for affected concepts. Flag the differences in the vault and on each concept.",
+          "Open the pending changes list to compare versions and explicitly import, merge or restore each file. Recheck the disk copy before writing and record the resolution."
+        ],
+        "risk": "The text in the app can differ from the same file in another editor while a decision is pending."
+      },
+      {
+        "id": "d",
+        "title": "Resolve differences in a merge editor",
+        "benefits": ["recovery", "clarity", "confirmation"],
+        "costs": ["speed", "accessibility"],
+        "steps": [
+          "Open the vault with a list of mismatched files, preserve both inputs and suspend writes to those files while unrelated work continues.",
+          "For each file, choose passages from either version or edit a combined draft. Preview the full result, check for newer disk edits and commit it to disk and history together."
+        ],
+        "risk": "Resolving individual passages is laborious for a bulk rewrite and can be difficult with a screen reader."
+      }
+    ]
+  }
+]

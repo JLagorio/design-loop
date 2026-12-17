@@ -1,0 +1,222 @@
+[
+  {
+    "kind": "decision",
+    "workflow": "inspect-saved-table-item",
+    "trait": "context",
+    "direction": "prefer",
+    "when": [
+      "speed"
+    ],
+    "reason": "Opening an item takes one click and leaves the saved list selected. I infer a preference for retaining the working view during quick inspection.",
+    "evidence": [
+      {
+        "file": "src/views/TableView.test.tsx",
+        "line": 45
+      },
+      {
+        "file": "src/views/TableView.test.tsx",
+        "line": 54
+      }
+    ]
+  },
+  {
+    "kind": "decision",
+    "workflow": "quick-open-record",
+    "trait": "context",
+    "direction": "prefer",
+    "when": [
+      "speed"
+    ],
+    "reason": "Quick Open displays a match over its collection or type. I infer a preference for showing the surrounding records even when the user jumps straight to a result.",
+    "evidence": [
+      {
+        "file": "src/app/QuickOpen.test.tsx",
+        "line": 43
+      },
+      {
+        "file": "src/app/QuickOpen.test.tsx",
+        "line": 59
+      }
+    ]
+  },
+  {
+    "kind": "decision",
+    "workflow": "create-record",
+    "trait": "recovery",
+    "direction": "prefer",
+    "when": [
+      "context"
+    ],
+    "reason": "A failed write leaves the new record dialog editable and reports which record failed. I infer a preference for retrying in place while the user still has the draft.",
+    "evidence": [
+      {
+        "file": "src/app/CreateMenu.test.tsx",
+        "line": 70
+      },
+      {
+        "file": "src/app/CreateMenu.tsx",
+        "line": 106
+      }
+    ]
+  },
+  {
+    "kind": "decision",
+    "workflow": "change-vault",
+    "trait": "recovery",
+    "direction": "prefer",
+    "when": [
+      "context"
+    ],
+    "reason": "Settings shows the last vault error beside Change vault. I infer a preference for offering a way to recover where the failure is visible.",
+    "evidence": [
+      {
+        "file": "src/pages/SettingsPage.test.tsx",
+        "line": 42
+      },
+      {
+        "file": "src/pages/SettingsPage.tsx",
+        "line": 99
+      },
+      {
+        "file": "src/pages/SettingsPage.tsx",
+        "line": 103
+      }
+    ]
+  },
+  {
+    "kind": "decision",
+    "workflow": "trash-file-or-folder",
+    "trait": "confirmation",
+    "direction": "prefer",
+    "when": [
+      "clarity"
+    ],
+    "reason": "The Trash dialog names its target and spells out when folder contents will move too. I infer a preference for a separate confirmation when the scope of removal needs explanation.",
+    "evidence": [
+      {
+        "file": "src/components/FileTree.test.tsx",
+        "line": 135
+      },
+      {
+        "file": "src/components/FileTree.tsx",
+        "line": 671
+      },
+      {
+        "file": "src/components/FileTree.tsx",
+        "line": 683
+      }
+    ]
+  },
+  {
+    "kind": "decision",
+    "workflow": "delete-saved-list",
+    "trait": "confirmation",
+    "direction": "prefer",
+    "when": [
+      "clarity"
+    ],
+    "reason": "The list dialog asks for a second action and explains which views disappear and which records remain. I infer a preference for confirmation when the scope of removal could be misunderstood.",
+    "evidence": [
+      {
+        "file": "src/pages/ListPage.tsx",
+        "line": 256
+      },
+      {
+        "file": "src/pages/ListPage.tsx",
+        "line": 397
+      },
+      {
+        "file": "src/pages/ListPage.tsx",
+        "line": 415
+      }
+    ]
+  },
+  {
+    "kind": "decision",
+    "workflow": "organize-inbox-capture",
+    "trait": "speed",
+    "direction": "prefer",
+    "when": [
+      "accessibility"
+    ],
+    "reason": "Cmd+E completes the same action as the Mark organized button. I infer a preference for a direct shortcut when enabling keyboard operation.",
+    "evidence": [
+      {
+        "file": "src/pages/InboxPage.test.tsx",
+        "line": 93
+      },
+      {
+        "file": "src/pages/InboxPage.test.tsx",
+        "line": 100
+      }
+    ]
+  },
+  {
+    "kind": "decision",
+    "workflow": "link-related-record",
+    "trait": "speed",
+    "direction": "prefer",
+    "when": [
+      "accessibility"
+    ],
+    "reason": "Enter links the first search match from the search field. I infer a preference for a single keystroke to complete a keyboard workflow.",
+    "evidence": [
+      {
+        "file": "src/detail/RelationPicker.test.tsx",
+        "line": 91
+      },
+      {
+        "file": "src/detail/RelationPicker.test.tsx",
+        "line": 96
+      }
+    ]
+  },
+  {
+    "kind": "decision",
+    "workflow": "verify-knowledge-claim",
+    "trait": "clarity",
+    "direction": "prefer",
+    "when": [
+      "confirmation"
+    ],
+    "reason": "The review panel gives the reader source details and distinguishes verification from freshness. I infer a preference for exposing relevant evidence before asking someone to confirm a claim.",
+    "evidence": [
+      {
+        "file": "src/knowledge/KnowledgePanel.tsx",
+        "line": 15
+      },
+      {
+        "file": "e2e/knowledge.spec.ts",
+        "line": 48
+      },
+      {
+        "file": "e2e/knowledge.spec.ts",
+        "line": 64
+      }
+    ]
+  },
+  {
+    "kind": "decision",
+    "workflow": "remove-collection",
+    "trait": "clarity",
+    "direction": "prefer",
+    "when": [
+      "confirmation"
+    ],
+    "reason": "The removal prompt shows the number of items that will remain and their folder path. I infer a preference for concrete consequences at the point of confirmation.",
+    "evidence": [
+      {
+        "file": "src/pages/CollectionPage.tsx",
+        "line": 341
+      },
+      {
+        "file": "src/pages/CollectionPage.tsx",
+        "line": 355
+      },
+      {
+        "file": "src/pages/CollectionPage.tsx",
+        "line": 357
+      }
+    ]
+  }
+]

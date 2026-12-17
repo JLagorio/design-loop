@@ -1,0 +1,532 @@
+[
+  {
+    "id": "F1",
+    "workflow": "knowledge discovery",
+    "title": "Explore knowledge connected to a plan",
+    "hypothesis": "Showing why a result relates to the plan will help readers locate useful sources.",
+    "metric": "Share of readers who find a relevant source or correctly report that none are linked within one minute.",
+    "score": 75,
+    "reason": "Readers need a way to distinguish an empty result from an undiscovered feature, and a way to narrow long lists.",
+    "evidence": [],
+    "traits": [
+      "context",
+      "clarity",
+      "speed",
+      "accessibility"
+    ],
+    "options": [
+      {
+        "id": "a",
+        "title": "Open a connections panel beside the plan",
+        "benefits": [
+          "context",
+          "clarity"
+        ],
+        "costs": [
+          "speed"
+        ],
+        "steps": [
+          "Show a Connections button with the current count in the page header.",
+          "Open a side panel with source excerpts grouped by relationship. Offer a filter and an explicit empty state.",
+          "Preview a source in the panel or open the full document."
+        ],
+        "risk": "A narrow window leaves little room for both the plan and the preview."
+      },
+      {
+        "id": "b",
+        "title": "Read related sources at the end of the plan",
+        "benefits": [
+          "context",
+          "speed"
+        ],
+        "costs": [
+          "clarity"
+        ],
+        "steps": [
+          "Show the three strongest connections as linked excerpts below the text. Hide the section when empty.",
+          "Expand Show all to browse the full list by source.",
+          "Follow a link and use Back to restore the reading position."
+        ],
+        "risk": "Readers may miss the section on long pages or wonder whether indexing has finished."
+      },
+      {
+        "id": "c",
+        "title": "Search the vault with the plan as a filter",
+        "benefits": [
+          "accessibility",
+          "speed",
+          "clarity"
+        ],
+        "costs": [
+          "context"
+        ],
+        "steps": [
+          "Choose Find related knowledge from the page menu or command palette.",
+          "Open search with a removable filter for this plan and show matching passages.",
+          "Refine by keyword or clear the filter to search the vault when there are no matches."
+        ],
+        "risk": "Readers leave the plan to compare results and may lose track of the relevant paragraph."
+      },
+      {
+        "id": "d",
+        "title": "Explore a map of linked documents",
+        "benefits": [
+          "context",
+          "clarity"
+        ],
+        "costs": [
+          "accessibility",
+          "speed"
+        ],
+        "steps": [
+          "Open Map from the plan toolbar with the plan at the center.",
+          "Expand groups of related documents or see a single node labeled No connections.",
+          "Select a node to read the linking passage and follow its neighboring documents."
+        ],
+        "risk": "A dense diagram can be difficult to navigate by keyboard or at high zoom."
+      }
+    ]
+  },
+  {
+    "id": "F2",
+    "workflow": "proposal review",
+    "title": "Review a proposal against a changed policy",
+    "hypothesis": "Requiring review of the current policy before applying a stale proposal will protect intervening edits.",
+    "metric": "Percentage of reviews that preserve the teammate’s edits and resolve the proposed revision correctly.",
+    "score": 75,
+    "reason": "An earlier approval target is out of date. Reviewers need to understand what changed and control the resulting text.",
+    "evidence": [],
+    "traits": [
+      "recovery",
+      "confirmation",
+      "context",
+      "clarity"
+    ],
+    "options": [
+      {
+        "id": "a",
+        "title": "Resolve changes in a three-way comparison",
+        "benefits": [
+          "context",
+          "confirmation",
+          "recovery"
+        ],
+        "costs": [
+          "speed",
+          "accessibility"
+        ],
+        "steps": [
+          "Flag the changed policy and open the original, current and proposed text side by side.",
+          "Choose which changes to keep for each conflict or edit the combined result.",
+          "Confirm the final diff and save only if the reviewed policy is still current."
+        ],
+        "risk": "Comparing three versions at once is demanding on a small display."
+      },
+      {
+        "id": "b",
+        "title": "Ask the agent for an updated proposal",
+        "benefits": [
+          "recovery",
+          "clarity",
+          "confirmation"
+        ],
+        "costs": [
+          "speed"
+        ],
+        "steps": [
+          "Mark the proposal outdated and disable Apply. Keep the old proposal available to read.",
+          "Choose Regenerate against current policy or dismiss the proposal.",
+          "Review the replacement diff and approve it if the policy version still matches."
+        ],
+        "risk": "Another agent run takes time and may reinterpret the original request."
+      },
+      {
+        "id": "c",
+        "title": "Reapply edits that still fit",
+        "benefits": [
+          "speed",
+          "context"
+        ],
+        "costs": [
+          "clarity"
+        ],
+        "steps": [
+          "Reapply changes to untouched passages in a draft and flag overlapping passages.",
+          "Show one combined diff against the latest policy and ask the reviewer to resolve any conflicts.",
+          "Approve the draft after a final version check or decline it."
+        ],
+        "risk": "A clean textual merge may hide a contradiction introduced elsewhere in the policy."
+      },
+      {
+        "id": "d",
+        "title": "Edit the current policy manually",
+        "benefits": [
+          "context",
+          "confirmation"
+        ],
+        "costs": [
+          "speed",
+          "recovery"
+        ],
+        "steps": [
+          "Open the latest policy with the outdated proposal pinned as a reference.",
+          "Copy selected passages into the editor or rewrite them in place.",
+          "Review the changes, save against the checked version and mark the proposal resolved or rejected."
+        ],
+        "risk": "Manual transfer makes it easy to omit a small but important change."
+      }
+    ]
+  },
+  {
+    "id": "F3",
+    "workflow": "vault access",
+    "title": "Coordinate knowledge writes across windows",
+    "hypothesis": "Showing who can record changes and how access transfers will reduce lost work.",
+    "metric": "Share of second-window sessions that record the intended change exactly once after the first window closes.",
+    "score": 75,
+    "reason": "People should be able to continue useful work during contention without risking concurrent writes.",
+    "evidence": [],
+    "traits": [
+      "recovery",
+      "clarity",
+      "speed",
+      "context"
+    ],
+    "options": [
+      {
+        "id": "a",
+        "title": "Keep reading and acquire access automatically",
+        "benefits": [
+          "speed",
+          "clarity",
+          "recovery"
+        ],
+        "costs": [
+          "confirmation"
+        ],
+        "steps": [
+          "Show a read-only notice for shared knowledge and a shortcut to the writing window. Keep other work available.",
+          "Watch for ownership to become available and acquire the exclusive lock before enabling writes.",
+          "Refresh the shared data and announce that recording is available."
+        ],
+        "risk": "The transition can surprise a user who expected the window to remain read-only."
+      },
+      {
+        "id": "b",
+        "title": "Request an explicit handoff",
+        "benefits": [
+          "confirmation",
+          "clarity"
+        ],
+        "costs": [
+          "speed"
+        ],
+        "steps": [
+          "Label the current writer and offer Request access in the second window.",
+          "Let the first window finish writes and release access on approval. If it closes, offer Enable recording in the second window.",
+          "Acquire exclusive access and reload knowledge before enabling changes."
+        ],
+        "risk": "A person waiting for automatic access may overlook the final action."
+      },
+      {
+        "id": "c",
+        "title": "Keep local drafts until recording is available",
+        "benefits": [
+          "context",
+          "recovery"
+        ],
+        "costs": [
+          "speed",
+          "clarity"
+        ],
+        "steps": [
+          "Allow edits in clearly labeled private drafts while another window records changes.",
+          "When the first window closes, claim exclusive access and compare drafts with the latest knowledge.",
+          "Ask which drafts to record and retain unresolved ones locally."
+        ],
+        "risk": "Users may mistake a privately saved draft for knowledge already shared."
+      },
+      {
+        "id": "d",
+        "title": "Route recording through the active writer",
+        "benefits": [
+          "speed",
+          "context"
+        ],
+        "costs": [
+          "clarity"
+        ],
+        "steps": [
+          "Let both windows issue requests and identify the first as the window recording them.",
+          "Forward each request with a unique identifier and show pending status until acknowledged.",
+          "After the first window closes, acquire ownership and reconcile pending identifiers before retrying."
+        ],
+        "risk": "An interrupted handoff requires durable receipts to prevent duplicate writes."
+      }
+    ]
+  },
+  {
+    "id": "F4",
+    "workflow": "assistant conversation",
+    "title": "Recognize and retry a failed page action",
+    "hypothesis": "Keeping the action and its target with the failed request will help returning writers retry the right revision.",
+    "metric": "Percentage of returning writers who retry the correct action on the intended passage on their first attempt.",
+    "score": 75,
+    "reason": "A writer returning later needs to identify the action, the original target and the failure before resubmitting.",
+    "evidence": [],
+    "traits": [
+      "recovery",
+      "context",
+      "clarity",
+      "speed"
+    ],
+    "options": [
+      {
+        "id": "a",
+        "title": "Retry directly from the failed message",
+        "benefits": [
+          "speed",
+          "context",
+          "recovery"
+        ],
+        "costs": [
+          "confirmation"
+        ],
+        "steps": [
+          "Save a conversation card with the action name, page link and selection excerpt.",
+          "Keep the failure and Retry button on that card after reopening.",
+          "Retry the saved request once, asking for a new selection if the target changed."
+        ],
+        "risk": "An immediate retry can repeat an unintended instruction before the writer notices it."
+      },
+      {
+        "id": "b",
+        "title": "Restore the request to the composer",
+        "benefits": [
+          "recovery",
+          "confirmation",
+          "clarity"
+        ],
+        "costs": [
+          "speed"
+        ],
+        "steps": [
+          "Show the generated request as a readable message with a page reference and failure label.",
+          "Choose Edit and resend to restore the action, instructions and selected text in the composer.",
+          "Check the current target, adjust the wording and send a new attempt."
+        ],
+        "risk": "A second send step slows down recovery from a brief connection failure."
+      },
+      {
+        "id": "c",
+        "title": "Return to the page to run the action again",
+        "benefits": [
+          "context",
+          "confirmation"
+        ],
+        "costs": [
+          "speed"
+        ],
+        "steps": [
+          "Show the failed action name and a link to its original passage in the conversation.",
+          "Reopen the page with the passage highlighted or ask the writer to select a replacement.",
+          "Run the same action from the page toolbar and link the new attempt to the original thread."
+        ],
+        "risk": "Switching views may interrupt a writer reviewing several earlier requests."
+      },
+      {
+        "id": "d",
+        "title": "Review failed attempts in conversation history",
+        "benefits": [
+          "clarity",
+          "recovery",
+          "accessibility"
+        ],
+        "costs": [
+          "context"
+        ],
+        "steps": [
+          "Mark failed turns with their action and page names. Add a keyboard-accessible Failed requests filter.",
+          "Select an attempt to inspect its instructions, target and error.",
+          "Retry from history after checking that the passage still exists, then return to the new turn."
+        ],
+        "risk": "A filtered list can hide clarifications made in later messages."
+      }
+    ]
+  },
+  {
+    "id": "F5",
+    "workflow": "agent monitoring",
+    "title": "Check one agent’s schedule and runs",
+    "hypothesis": "Separating upcoming work from recorded activity while keeping the same agent selected will help leads verify overnight work.",
+    "metric": "Percentage of leads who correctly identify the next scheduled time and last overnight outcome for the specified agent.",
+    "score": 75,
+    "reason": "A scheduled time alone cannot establish that a run started or finished. Agent identity and time zone matter.",
+    "evidence": [],
+    "traits": [
+      "clarity",
+      "context",
+      "speed"
+    ],
+    "options": [
+      {
+        "id": "a",
+        "title": "Show schedule and history on the agent profile",
+        "benefits": [
+          "context",
+          "clarity"
+        ],
+        "costs": [
+          "speed"
+        ],
+        "steps": [
+          "Choose the agent by name from the workspace roster.",
+          "Show active schedules, time zone and next run above recent runs with actual times and outcomes.",
+          "Filter the history to last night and open a run for details or see that none were recorded."
+        ],
+        "risk": "Comparing multiple agents requires repeated navigation."
+      },
+      {
+        "id": "b",
+        "title": "Filter a shared activity calendar",
+        "benefits": [
+          "context",
+          "speed"
+        ],
+        "costs": [
+          "accessibility"
+        ],
+        "steps": [
+          "Open the workspace calendar, select one agent and set the local time zone.",
+          "Display planned occurrences and actual runs in separate labeled rows, including gaps.",
+          "Select an occurrence to inspect its schedule or open the corresponding run record."
+        ],
+        "risk": "Dense overnight activity can make individual events hard to select."
+      },
+      {
+        "id": "c",
+        "title": "Inspect schedules and follow their run histories",
+        "benefits": [
+          "clarity",
+          "confirmation"
+        ],
+        "costs": [
+          "context",
+          "speed"
+        ],
+        "steps": [
+          "Filter the schedules table by agent and check enabled state, recurrence, time zone and next start.",
+          "Expand a schedule to inspect its recorded executions and missed occurrences.",
+          "Open All runs for this agent to include manual work and runs from retired schedules."
+        ],
+        "risk": "A lead may overlook work outside the schedule they expanded."
+      },
+      {
+        "id": "d",
+        "title": "Look up an agent in the command palette",
+        "benefits": [
+          "speed",
+          "accessibility"
+        ],
+        "costs": [
+          "context"
+        ],
+        "steps": [
+          "Type the agent name and choose Check activity, confirming the workspace and agent identity.",
+          "Read a compact summary of the next scheduled time with zone and most recent run status.",
+          "Choose an overnight date range and open timestamped run records or an explicit empty result."
+        ],
+        "risk": "The command can be hard to discover for someone unfamiliar with the palette."
+      }
+    ]
+  },
+  {
+    "id": "F6",
+    "workflow": "collection management",
+    "title": "Rename and retire a collection without losing project content",
+    "hypothesis": "Separating collection controls from file deletion will reduce accidental loss of instructions and project documents.",
+    "metric": "Percentage of coordinators who rename and retire the collection while preserving the overview text, member documents and working document links.",
+    "score": 75,
+    "reason": "One page serves as both instructions and a collection definition. The coordinator needs to know exactly which content each action touches.",
+    "evidence": [],
+    "traits": [
+      "recovery",
+      "confirmation",
+      "clarity",
+      "context"
+    ],
+    "options": [
+      {
+        "id": "a",
+        "title": "Edit or remove only the collection definition",
+        "benefits": [
+          "clarity",
+          "confirmation",
+          "context"
+        ],
+        "costs": [
+          "recovery"
+        ],
+        "steps": [
+          "Rename the collection in its settings while preserving the page title, file paths and stable collection identity.",
+          "Preview affected views and explain that the instructions and member files will remain.",
+          "Confirm removal of the definition and return to the ordinary overview page."
+        ],
+        "risk": "Rebuilding the collection later can require reconstructing its configuration."
+      },
+      {
+        "id": "b",
+        "title": "Archive the collection in place",
+        "benefits": [
+          "recovery",
+          "speed"
+        ],
+        "costs": [
+          "clarity"
+        ],
+        "steps": [
+          "Change the collection display name independently of the folder and overview.",
+          "Choose Archive to hide the collection from active navigation and leave the instructions and documents accessible.",
+          "Show archived status on the overview with a Restore action for the saved views and settings."
+        ],
+        "risk": "Retained configuration may confuse someone starting a new collection in the same folder."
+      },
+      {
+        "id": "c",
+        "title": "Use the overview title as the collection name",
+        "benefits": [
+          "context",
+          "clarity",
+          "confirmation"
+        ],
+        "costs": [
+          "speed"
+        ],
+        "steps": [
+          "Preview the shared title change on both the overview and collection, keeping file paths stable.",
+          "When retiring, choose Convert to ordinary page and preview the written content plus a static list of document links.",
+          "Confirm conversion and retain a snapshot of the old definition for recovery."
+        ],
+        "risk": "The static list can become outdated if project files change later."
+      },
+      {
+        "id": "d",
+        "title": "Detach the collection into a saved template",
+        "benefits": [
+          "recovery",
+          "confirmation"
+        ],
+        "costs": [
+          "speed",
+          "context"
+        ],
+        "steps": [
+          "Edit the collection label through a workspace collection manager and show its linked overview.",
+          "Choose Retire and save the schema and views as a reusable template without copying project records.",
+          "Confirm detachment, keep all existing files in place and report any views that need a new source."
+        ],
+        "risk": "A reusable template may retain project-specific settings that are inappropriate elsewhere."
+      }
+    ]
+  }
+]

@@ -4,7 +4,15 @@ Ask the installed plugin to do the recording, comparison and review handoffs in 
 
 > We keep losing focus when people dismiss a detail view. Check whether it happened on two different tasks. Compare a fix against the current behavior, including when the selected row disappears. Bring me a proposed rule and the evidence before adopting anything.
 
-The host gathers observations as work progresses. The local engine groups them, checks the comparison and prepares a proposal. A fresh reviewer and the product owner decide what becomes reusable. Future sessions look up current lessons in that product. There is no background collector, model training, automatic transfer or change to the installed plugin.
+The host gathers observations as work progresses. The local engine groups them, checks the comparison and prepares a proposal. A fresh reviewer and the product owner decide what becomes reusable. Future sessions look up current lessons in that product. There is no background collector, model training, automatic cross-project transfer or change to the installed plugin.
+
+## Product preferences and forecasts in 2.0
+
+The [partner](../skills/design-loop/references/partner.md) uses separate records from this procedure. It keeps a project-local, append-only journal in `.design-loop/partner/`. Back it up privately with the project's evidence. The engine checks the event chain and current file hashes. Anyone able to replace the entire journal can rewrite its history. Reviewer identities and owner intent still need host verification.
+
+A decision can guide its own workflow immediately. Transfer requires at least two distinct workflow names with distinct supporting evidence and matching nonempty conditions. All conditions and the preferred trait must occur in the new task. Include the relevant safeguard in the conditions to generalize a protected trait. The engine holds unmeasured transfers if the leading option has no stated trade-off on that trait. It keeps conflicting preferences, losses and failed guardrails out of the adjustment. A decision with no conditions is local. Scores depend on accurate benefit and cost annotations, and labels alone cannot prove independence.
+
+Before soliciting feedback on a comparison, the host can freeze a forecast. It then records the actual selection and the reason, with permission. The report compares owner agreement on previously unseen workflows and tracks measured outcomes separately. A selection alone cannot authorize a preference or an implementation. See [the application replay](temporal.md).
 
 ## Try the two examples
 

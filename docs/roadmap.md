@@ -8,8 +8,11 @@
 | 0.8 | Local recommendations, [measured experiments and reconciliation](reconciliation.md) | Reintroduce a style and check history. Reject a faster change if it violates a declared guardrail. |
 | 0.9 | [Client qualification](clients.md), [replay](replay.md), [diagnostics](doctor.md) and [rollback](rollback.md) | Reopen a checked-out application, confirm zero unchanged rewrites, then restore the complete prior state. |
 | 1.0 | [Product investigation report](finish.md) and completion checks | Check a cited account, change a source and ensure a stale result cannot be presented as current. |
+| 2.0 | [Adaptive product partner](../skills/design-loop/references/partner.md) and independent critique | Try init, resolve a question, compare proposals, revisit a preference, then check the forecast counts on a new workflow. |
 
-## What 1.0 covers
+The planned 1.1 through 1.9 work is bundled into 2.0. This includes discovery, interactive questioning, information architecture, human factors, a ranked backlog, offline trials, scoped preference transfer, adversarial review and longitudinal evaluation. The [held-out checks](longitudinal.md) and [historical replay](temporal.md) separate simulated choices from actual outcomes.
+
+## What 2.0 covers
 
 The supported path is local use from an installed coding client, with a primary focus on JavaScript, TypeScript, JSX, CSS and supported Storybook projects. Other stacks can provide inventory, boundaries and entry points. Inspect language gaps before relying on any absence claim. External builds, proprietary runtimes, role independence, intent and usability still need a human or host with the right access.
 

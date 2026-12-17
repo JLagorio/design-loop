@@ -1,4 +1,18 @@
-# Verification report · 1.0.0
+# Verification report · 2.0.0
+
+The 2.0 release was tested with Node 24 on Linux and Playwright Chromium. See the [paired replay and independent review](longitudinal.md) and the [historical comparison](temporal.md) for positive, neutral and negative results.
+
+| Boundary | What was checked |
+| --- | --- |
+| Installed plugin | Codex CLI installed the local marketplace copy in a disposable profile and registered one enabled skill. A loopback activation fixture checked the full skill body. This does not measure live inference. Other native clients were not requalified for 2.0. |
+| Upgrade | The installed engine upgraded an export of `a4db2b208f1d49436cf158d77add674801972954` from 1.0.0. All 678 eligible files were processed in three batches, 163 source traces were mapped and 678 entries reused on replay. The test intentionally left 73 area accounts pending. The strict gate declined completion. |
+| Product critique | Four isolated reviewers challenged the title and path proposal on that export. All four challenges blocked completion. They identified a potentially more serious discard path, an unrelated keyboard handler, uncertainty about who edits each kind of record, and a retry risk after a partial write. No owner answers were simulated in the project. |
+| Runtime | 70 existing reference-app browser journeys passed on a disposable export with its browser mocks. They checked the current application. The trial generator simulated alternatives offline. Native destructive actions and real participant outcomes were not tested. |
+| Local example | Seven Storybook states at two widths passed interaction and axe checks. All 14 reference images matched and an intentionally changed view was detected. |
+
+The tests below describe the previous release and its original qualification scope.
+
+## 1.0.0 record
 
 This is a release of the local plugin, its bundled engine and its host procedures. An application being reviewed can have failed checks when the plugin works correctly.
 

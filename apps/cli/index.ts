@@ -1,3 +1,4 @@
+import {partner,partnerSummary} from '../../packages/partner/index.js'
 import {finish} from '../../packages/init/finish.js'
 import {doctor} from '../../packages/core/doctor.js'
 import {reconcile} from '../../packages/learning/reconciliation.js'
@@ -20,6 +21,8 @@ import { Records } from '../../skills/design-loop/scripts/records.mjs'
 const help = `Design Loop ${pkg.version}   ·   node engine.mjs COMMAND [--root DIR] [--json]
 
   init [--read-only]          Map the full application. Save notes, registries, coverage, backlog and an offline report.
+  partner [--next N] [--input FILE | --target ID] [--write]
+    Inspect product priorities, record a decision or produce an interactive trial.
   changes                     Inspect the last change and affected consumers and tests.
   finish [--write] [--require-complete]    Check the product investigation and optionally save the report.
   doctor [--self-test]        Check local setup and optionally exercise a disposable product.
@@ -48,7 +51,7 @@ const help = `Design Loop ${pkg.version}   ·   node engine.mjs COMMAND [--root 
 Paths other than --root are relative to the selected product. No install or project build is performed.`
 
 const flags:Record<string,string[]> = {
-  finish:['write','require-complete'], doctor:['self-test'], init:['read-only'], audit:[], survey:['next'], changes:[], 'init-review':['author','engineering','design'],
+  partner:['input','write','target','next'], finish:['write','require-complete'], doctor:['self-test'], init:['read-only'], audit:[], survey:['next'], changes:[], 'init-review':['author','engineering','design'],
   scan:['write'], check:[], design:[], impact:['target'], history:[], drift:[],
   storybook:['target','stage','write','compile','build','ids','widths','capture','axe'],
   browser:['keyboard','journey','build','ids','widths','timeout-ms','axe','capture','baseline','html'],
@@ -102,6 +105,7 @@ async function run() {
     else console.log(JSON.stringify(data,null,v.json ? 0 : 2))
   }
   switch(op) {
+    case 'partner': return output(await partner(root,v))
     case 'finish': {
       const result=await finish(root,{write:v.write})
       if (v['require-complete'] && !result.ok) process.exitCode=1
@@ -117,7 +121,12 @@ async function run() {
       const data = await initialize(root,op === 'audit' || v['read-only'],v.json ? undefined : (batch,count)=>{
         if (batch.index===1 || batch.index%10===0) console.error('Indexed '+count+' files through batch '+batch.index+'. Analysis continues.')
       })
-      return output(data,describe(data))
+      const brief=partnerSummary(root,data)
+      const lines=[describe(data),'Product discovery · '+brief.counts.open+' opportunities · '+brief.counts.questions+' open questions']
+      if(brief.questions[0]) lines.push(brief.questions[0].prompt,brief.questions[0].why)
+      if(brief.priorities[0]) lines.push('Investigate · '+brief.priorities[0].title)
+      lines.push('Use partner for the evidence, choices and independent critique.')
+      return output({...data,partner:brief},lines.join('\n'))
     }
     case 'init-review': {
       const result = await dispatchInit(root,v.author,v.engineering,v.design)
