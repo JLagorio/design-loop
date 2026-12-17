@@ -1,3 +1,4 @@
+import { boundedFindings } from '../discovery/findings.js'
 import { example } from '../discovery/examples.js'
 import type { Node, ObjectExpression } from '@babel/types'
 import { cssBlocks, type Block, type Site, type Style } from '../design/collect.js'
@@ -77,7 +78,7 @@ export function analyzeStyles(files: Map<string,string>, graph: Pick<Graph,'node
   const stats = {cssFiles:0, jsxFiles:0, inlineObjects:0, repeatedInlineGroups:0,
     importantDeclarations:0, overrideCandidates:0, arbitraryUtilities:0, oneOffClusters:0, ignoredExamples:0}
   const limits = new Set<string>()
-  const findings: StyleFinding[] = []
+  const retained = boundedFindings<StyleFinding>(1000,limits,'Style finding budget reached')
   const blocks: Block[] = []
   const bases = new Map<string, {site: Site, styles: Map<string,Style>} | null>()
   const consumers = new Map<string, Set<string>>()
@@ -89,9 +90,8 @@ export function analyzeStyles(files: Map<string,string>, graph: Pick<Graph,'node
 
   function emit(at: Site, rule: string, confidence: StyleFinding['confidence'], message: string,
     action: string, related: Site[] = []) {
-    if (findings.length >= 1000) { limits.add('Style finding budget reached'); return }
     const severity = rule === 'style.important' || rule === 'style.override' ? 'warning' : 'info'
-    findings.push({...site(at), rule, severity, confidence, message, action,
+    retained.add({...site(at), rule, severity, confidence, message, action,
       ...(related.length ? {related:related.slice(0, 3).map(site)} : {})})
   }
 
@@ -253,6 +253,7 @@ export function analyzeStyles(files: Map<string,string>, graph: Pick<Graph,'node
       'The same arbitrary utility appears on ' + sites.length + ' elements.',
       'Check for an existing token or extend the shared utility scale if this value is intentional.', sites.slice(1,4))
   }
+  const findings = retained.finish()
   findings.sort((a,b) => a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || a.rule.localeCompare(b.rule))
   return {stats, findings, limits:[...limits].sort()}
 }

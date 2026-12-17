@@ -8,7 +8,10 @@
     "version": {"const": 1},
     "analysis": {
       "type": "object", "additionalProperties": false,
-      "properties": { "maxFiles": {"type": "integer", "minimum": 1, "maximum": 10000} }
+      "properties": {
+        "maxFiles": {"type": "integer", "minimum": 1, "maximum": 10000},
+        "maxBytes": {"type": "integer", "minimum": 1, "maximum": 268435456}
+      }
     },
     "gate": {
       "type": "object", "additionalProperties": false,

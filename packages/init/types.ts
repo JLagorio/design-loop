@@ -1,5 +1,9 @@
+import type { Area } from './breadth.js'
+import type { SourceCoverage } from '../discovery/source.js'
+
 export type Category = 'components' | 'styles' | 'architecture' | 'design' | 'discovery'
 export type Finding = {
+  area?: string
   category: Category
   rule: string
   severity: 'info' | 'warning' | 'error'
@@ -13,6 +17,8 @@ export type Finding = {
 export type Baseline = {
   version: 1
   engine: string
+  areas?: Area[]
+  coverageDetail?: SourceCoverage
   digest: string
   sourceDigest: string
   counts: {files:number, components:number, stories:number, tokens:number, findings:number, nodes:number, edges:number}

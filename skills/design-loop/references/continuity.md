@@ -4,7 +4,7 @@ Use project-relative paths. A current app, library or service can be a complete 
 
 ## Minimal and progressive
 
-- After [executable init](initialize.md), if the findings warrant new notes, add a short `.design-loop/PRODUCT.md` and, when useful, `.design-loop/DESIGN.md`. Reuse an existing canonical file with a relative link and record only missing information. No boilerplate directories or duplicate truth. Record unresolved choices and source paths with revisions. Independently review material findings.
+- [Executable init](initialize.md) maintains the six product notes, registries, audit, report, backlog and database in the selected application. Leave owned notes and generated records intact. A new init always starts with the application survey. Do not resume an earlier feature unless explicitly asked.
 - For durable tasks, add `.design-loop/features/<id>/work.md` only as needed. Include goal, scope, current stage, changed sources, acceptance cases, prior decisions, evidence, uncertainties and one next action. Store artifacts under that feature. Add a dedicated map, options or design file only if it has its own review lifecycle. Keep stable reviewed files separate from changing progress notes.
 - Store reviews, decisions and accepted procedures as described in verification.md and learning.md. Never store credentials, personal data, production extracts or full chat transcripts. Put sensitive captures in the product's approved evidence location. Commit only what the project allows. The plugin does not auto-commit.
 - After a meaningful change, update only the affected task and links. The system grows through use. Track the areas explored and the ones that remain unknown. Preserve the owner's original intent when observations disagree.

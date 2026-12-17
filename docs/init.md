@@ -4,7 +4,7 @@ Use the [native command for your client](../README.md#install) in an approved ap
 
 ## What to look for
 
-The response should include the engine version, actual coverage, important limits, counts, up to three distinct leading rules with source locations and actions, and the exact local report path. If you already have PRODUCT.md and DESIGN.md, keep both. They are supplemental context. A blocked command or two Markdown files alone means initialization is incomplete.
+The response should include the engine version, actual coverage, important limits, counts, up to six [cross-area leads](area-coverage.md) with source locations and actions, and the exact local report path. If you already have PRODUCT.md and DESIGN.md, keep both. They are supplemental context. A blocked command or two Markdown files alone means initialization is incomplete.
 
 | Question | Inspect | Confirm independently |
 | --- | --- | --- |
@@ -14,24 +14,31 @@ The response should include the engine version, actual coverage, important limit
 | Is the workflow hard to use? | [Design checks](design-audit.md) flag static focus, keyboard, contrast, hierarchy and scale concerns. | Walk the product with a keyboard and at small and large widths. Check empty, pending, failed and interrupted states. |
 | Does the gallery reflect the product? | [Profile](profile.md) separates source stories, indexed stories and unlinked components. | Use a current approved build. Test story interactions and the live consumer separately. |
 
-The engine orders errors before warnings and informational findings within production sources. Higher priority rules include keyboard barriers, contrast, dependency cycles and shared component violations. Example and story findings follow product findings. Confidence describes evidence for a pattern. None of these rules decides that a custom component is wrong or authorizes a refactor.
+The engine balances the summary across affected application areas. Review all retained findings in the backlog before scheduling work. Confidence describes evidence for a pattern. No rule alone decides that a custom control is wrong or authorizes a refactor.
 
 ## Local evidence
 
-The CLI prints the exact path. Each fingerprint has a separate directory under `.design-loop/cache/init-<id>/`.
+Persistent init creates these stable paths relative to `.design-loop/`. The engine creates the tree itself. The native agent interprets it with the user. [Learn how to read each registry](registries.md).
 
-| Artifact | Contents |
+| Location | Contents |
 | --- | --- |
-| `baseline.html` | Self-contained, searchable report. The first 300 ranked findings are interactive. |
-| `baseline.json` | Full retained findings, counts, analysis stages, limitations and next step. |
-| `inventory.json` | Nodes, dependency and render edges, design tokens, scales and cycle paths. |
-| `profile.json` | Stack, package roots, documentation, language counts, build indexes and gaps. |
-| `backlog.json` | Machine-readable priority list with actions, confidence and related sites. |
-| `review-plan.json` | Unassigned template for a blind review of up to 32 selected source files. |
+| Root | `PRODUCT.md`, `DESIGN.md`, `ARCHITECTURE.md`, `DOMAIN.md`, `WORKFLOWS.md`, `NAVIGATION.md`. Grounded observations and questions for manual verification. |
+| `intelligence/` | `application-graph.json`, `component-registry.json`, `route-registry.json`, `dependency-map.json` |
+| `design-system/` | `tokens.json`, `components.json`, `patterns.json`, `inconsistencies.json` |
+| `storybook/` | `inventory.json`, `coverage.json`, `gaps.json` even if Storybook is absent or unverified |
+| `audits/` | `coverage.json` for eligible, scanned and skipped files, exclusions, representative areas and review sampling. `profile.json` and `baseline.json` for metadata, stages and findings. |
+| `backlog/findings.json` | Shortlist and all retained findings with actions, confidence and related sites. |
+| `reports/baseline.html` | Offline overview with area navigation and filters across retained findings. Up to 300 rows per page. Without JavaScript the first 300 are available. |
+| `reviews/`, `decisions/`, `knowledge/` | Reserved for actual reviews, approvals and adopted lessons. They start empty on a new product. |
+| `state.sqlite` | Local graph history and generated-file ownership. |
 
-The cache also contains `analysis.sqlite` and graph reports. Treat it as product-local evidence. It may contain filenames, identifiers, diagnostic text and literal style values. A new cache gets its own ignore file. Keep private context in the authorized environment. No work data is needed to report an issue here.
+### Coverage and upgrades
 
-An unchanged init reuses its outputs. A supported source, manifest, backend, configuration or story index change can produce a new fingerprint. `status` shows missing, current, stale or damaged. An altered report is preserved. Move the affected archive aside before regenerating a damaged one. Excluded or over-budget inputs can escape detection. `drift` compares graph snapshots only. The existing `check` gate applies to discovery and design rules, not the new reuse heuristics.
+Defaults allow up to 6,000 eligible files and 64 MiB of source. The [scanner](../packages/discovery/README.md) schedules across areas, prioritizes UI and reports gaps when limits remain. Use [project settings](runtime.md#optional-settings) to change limits. File enumeration, metadata, parsing and individual rule budgets can each limit coverage. Eligible counts concern supported extensions. They can understate total size if enumeration is incomplete. Backend fingerprints cannot prove behavior. The most useful next action for missing screens is to inspect the coverage ledger.
+
+The first persistent upgrade copies valid SQLite history out of the old cache and leaves the legacy file intact. Prior reports remain in `cache/`. A read-only invocation never migrates. Existing Markdown stays untouched. The engine only refreshes generated notes whose bytes still match its recorded hash. Once edited they belong to the user. Back up an edited registry or report and move it aside before regenerating. Existing dispatch records are kept. The engine creates a local ignore file for cache, SQLite and dispatch paths only when no root ignore file exists inside `.design-loop/`. Git may hide those files or omit empty folders. Verify the tree on disk.
+
+Each fingerprint retains an archive and unassigned review plan under `cache/init-<id>/`. Use `status` for missing, stale, current or damaged state. `drift` compares graph snapshots. The `check` gate covers discovery and design signals. The new reuse checks remain recommendations. Keep work artifacts local and review any files before committing them.
 
 ## Maintainer reproduction
 

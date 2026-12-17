@@ -2,7 +2,8 @@
 version = 1
 
 [analysis]
-maxFiles = 1500
+maxFiles = 6000
+maxBytes = 67108864
 
 [gate]
 failOn = "warning"

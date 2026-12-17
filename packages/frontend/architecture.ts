@@ -1,3 +1,4 @@
+import { boundedFindings } from '../discovery/findings.js'
 import { example as excluded } from '../discovery/examples.js'
 import type { File, Node } from '@babel/types'
 import { resolveFile, type Graph } from '../discovery/index.js'
@@ -164,11 +165,8 @@ function cycleTraces(adjacency:Map<string, Link[]>) {
 
 export function analyzeArchitecture(files:Map<string,string>, graph:Pick<Graph,'nodes'|'edges'>) {
   const stats = {modules:0, dependencies:0, cycles:0, boundaryCrossings:0, mixedComponents:0, sharedWithIO:0, featureFanout:0}
-  const findings:Finding[] = [], limits = new Set<string>()
-  const report = (finding:Finding) => {
-    if (findings.length < 500) findings.push(finding)
-    else limits.add('Architecture findings limited to 500')
-  }
+  const limits = new Set<string>()
+  const {add:report,finish} = boundedFindings<Finding>(500,limits,'Architecture findings limited to 500')
   const scripts = new Set([...files.keys()].filter(f => /\.[mc]?[jt]sx?$/i.test(f) && !excluded.test(f)).sort())
   const allowed = new Map<string,Set<string>>()
   for (const {from,to,kind} of graph.edges) {
@@ -235,5 +233,5 @@ export function analyzeArchitecture(files:Map<string,string>, graph:Pick<Graph,'
       message:'Static imports or re-exports form a dependency cycle.',
       action:'Follow the import sites in order. Review barrel re-exports and move shared contracts into an independent module.'})
   }
-  return {stats, findings, limits:[...limits].sort(), cycles}
+  return {stats, findings:finish(), limits:[...limits].sort(), cycles}
 }

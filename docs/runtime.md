@@ -39,7 +39,7 @@ Only explicitly saving a scan creates a snapshot. Each save records one observat
 
 A finding moving lines appears as a removal and addition. Text edits can change the digest without changing graph structure. Recheck behavior directly.
 
-The product's `.design-loop/cache/` stores a SQLite database, offline HTML reports and an ignore file for a new cache. HTML shows up to 300 rows per view and 512 characters per value. Use JSON for the full bounded scan. Cache records include relative paths, identifiers, CSS values and diagnostics. Treat them as private. Source bodies are not stored. Keep decisions, durable evidence and promoted lessons outside this cache. To reset local history, archive the entire cache with the product owner's consent. Preserve the review records. A build or screenshot under an ordinary source directory can itself become an input. Keep generated outputs separate.
+The product's `.design-loop/state.sqlite` stores graph history and checksums for managed files. The cache stores immutable graph reports and baseline archives. See [the product map](init.md#local-evidence) for the stable paths. The state and cache can include relative paths, identifiers, CSS values and diagnostics. Treat them as private. The engine does not store source bodies. To move history, keep state and cache together and preserve user notes, review evidence and decisions.
 
 ## Optional settings
 
@@ -47,7 +47,8 @@ Use [examples/config.toml](../examples/config.toml) as a reference for `.design-
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `analysis.maxFiles` | 1500 | File budget from 1 through 10000. Size and traversal budgets still apply. |
+| `analysis.maxFiles` | 6000 | File budget from 1 through 10000. Size and traversal budgets still apply. |
+| `analysis.maxBytes` | 67108864 | Source byte budget from 1 through 268435456. Higher values can increase memory use. |
 | `gate.failOn` | `"warning"` | Warnings and errors block the static check. Use `"error"` for advisory warnings. |
 | `browser.widths` | `[375,1280]` | One to twelve unique CSS widths, each from 1 through 8192. |
 | `browser.timeoutMs` | 15000 | Per-case budget, up to 300000 ms. |

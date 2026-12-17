@@ -1,3 +1,4 @@
+import { boundedFindings } from '../discovery/findings.js'
 import { isHtmlShell, scan } from '../discovery/source.js'
 import { cssBlocks, jsxBlocks, type Block, type Finding, type Report, type Site, type Style } from './collect.js'
 import { alias, color, contrast, effective } from './color.js'
@@ -165,15 +166,14 @@ function inspect(blocks: Block[], report: Report) {
   return { tokens, scales }
 }
 
-export function auditDesign(root: string, opts: { maxFiles?: number } = {}) {
+export function auditDesign(root: string, opts: { maxFiles?: number, maxBytes?: number } = {}) {
   const { files, limits: skipped, sourceDigest } = scan(root, opts)
   const limits = new Set(skipped)
-  const findings: Finding[] = []
+  const findings = boundedFindings<Finding>(1000,limits,'Finding budget reached (1000)')
   const blocks: Block[] = []
   const stats = { files: files.size, css: 0, jsx: 0, skipped: 0 }
   const report: Report = ({ file, line }, rule, message, severity = 'warning') => {
-    if (findings.length < 1000) findings.push({ file, line, rule: 'design.' + rule, severity, message })
-    else limits.add('Finding budget reached (1000)')
+    findings.add({ file, line, rule: 'design.' + rule, severity, message })
   }
   let declarations = 0, failures = 0
   const add = (block: Block) => {
@@ -210,7 +210,7 @@ export function auditDesign(root: string, opts: { maxFiles?: number } = {}) {
   return {
     sourceDigest, stats, tokens: tokens.sort(bySite).slice(0, 2000),
     scales: { color: list(scales.color), spacing: list(scales.spacing), fontSize: list(scales.fontSize), radius: list(scales.radius) },
-    findings: findings.sort((a, b) => bySite(a, b) || compare(a.rule, b.rule)),
+    findings: findings.finish().sort((a, b) => bySite(a, b) || compare(a.rule, b.rule)),
     limits: [...limits].sort()
   }
 }

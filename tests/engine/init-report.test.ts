@@ -122,3 +122,100 @@ test('offline filters combine, reset and preserve all results in print on a phon
   assert.equal(await staticPage.locator('#controls').isVisible(), false)
   assert.ok((await staticPage.locator('main').innerText()).includes(data.findings[0].action))
 })
+
+function broad(): Baseline {
+  const data = fixture()
+  const [button, style] = data.findings
+  data.findings = [
+    ...Array.from({length:301}, (_,i) => ({...button,area:'src/cart',line:i+1})),
+    {...style,area:'src/checkout'},
+    {...style,area:'src/settings',file:'src/settings/Alerts.css'},
+    {...button,area:'src/profile',file:'src/profile/Button.tsx'}
+  ]
+  data.counts.findings = data.findings.length
+  data.areas = ['src/cart','src/checkout','src/profile','src/settings','src/help'].map(id => {
+    const issues = data.findings.filter(row => row.area === id)
+    return {id,files:8,uiFiles:4,components:3,routes:1,findings:issues.length,leading:issues.slice(0,1),representatives:[],reviewFiles:[]}
+  })
+  const counts = {
+    eligibleFiles:290,scannedFiles:164,skippedFiles:126,eligibleBytes:21000000,scannedBytes:16000000,skippedBytes:5000000
+  }
+  data.coverageDetail = {
+    ...counts,maxFiles:6000,maxBytes:16*1024*1024,enumerationComplete:false,
+    areas:[{...counts,area:'src/ui',excludedEntries:1}],skippedSamples:[{file:'src/ui/Slider.tsx',reason:'File limit'}],
+    excluded:{ignored:1,nested:1,generated:3,hidden:0,sensitive:0,links:0,unsupported:12},exclusionSamples:[]
+  }
+  return data
+}
+
+test('report shows scope gaps and preserves area signals beyond the no-script display limit', () => {
+  const data = broad()
+  const html = renderBaseline(data)
+  assert.ok(html.indexOf('Partial source coverage') < html.indexOf('Findings by priority'))
+  assert.match(html,/164 of at least 290 eligible files scanned/)
+  assert.match(html,/Zero reuse or override findings cannot rule out/)
+  assert.match(html,/src\/ui · 164 of 290 scanned · 126 skipped/)
+  assert.match(html,/Application areas/)
+  assert.match(html,/src\/settings/)
+  assert.match(html,/src\/help/)
+  assert.match(html,/first 300 of 304/)
+  assert.equal(html.match(/<article hidden>/g)?.length,4)
+  assert.equal(renderBaseline(data),html)
+  const unsafe = '</code><img src=x onerror=evil()>'
+  data.areas![0].id = unsafe
+  data.findings[0].area = unsafe
+  data.coverageDetail!.areas[0].area = unsafe
+  data.coverageDetail!.skippedSamples[0].reason = unsafe
+  const result = renderBaseline(data)
+  assert.ok(result.includes('&lt;img src=x onerror=evil()&gt;'))
+  assert.doesNotMatch(result,/<img|<script[^>]+>/)
+})
+
+test('broad dashboard filters the full inventory across application areas and pages', {skip:!browser}, async t => {
+  const instance = await chromium.launch({executablePath:browser})
+  t.after(() => instance.close())
+  const page = await instance.newPage({viewport:{width:320,height:750},offline:true})
+  const errors:string[] = []
+  page.on('pageerror', err => errors.push(err.message))
+  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()) })
+  page.on('request', req => errors.push(req.url()))
+  page.setDefaultTimeout(3500)
+  const data = broad()
+  const long = 'src/' + 'm'.repeat(300)
+  data.areas![0].id = long
+  for (const row of data.findings) if (row.area === 'src/cart') row.area = long
+  await page.setContent(renderBaseline(data))
+  const visible = page.locator('article:visible')
+  const filter = page.getByRole('combobox',{name:'Application area'})
+  const status = page.getByRole('status')
+  assert.equal(await status.innerText(),'1–300 of 304 shown')
+  assert.equal(await visible.count(),300)
+  await page.getByRole('button',{name:'Next',exact:true}).click()
+  assert.equal(await visible.count(),4)
+  assert.equal(await status.innerText(),'301–304 of 304 shown')
+  await page.getByRole('button',{name:'Previous'}).click()
+  assert.equal(await visible.count(),300)
+  await page.getByRole('searchbox').fill('alerts')
+  assert.equal(await visible.count(),1)
+  await page.locator('.spread li').filter({hasText:'src/checkout'}).getByRole('button').click()
+  assert.equal(await page.getByRole('searchbox').inputValue(),'')
+  assert.equal(await visible.count(),1)
+  assert.ok((await visible.innerText()).includes('src/Checkout.css:7'))
+  assert.match(await page.locator('#action').innerText(),/Checkout.css:7/)
+  await filter.selectOption({label:'src/settings'})
+  assert.equal(await visible.count(),1)
+  assert.ok((await visible.innerText()).includes('Alerts.css'))
+  await page.getByRole('button',{name:/Components/}).click()
+  assert.equal(await visible.count(),0)
+  await page.getByRole('button',{name:'Reset'}).click()
+  assert.equal(await visible.count(),300)
+  await page.getByText('Scan budgets and exclusions').click()
+  await page.getByText(/Show more areas/).click()
+  for (const width of [320,375,768,1080,1440]) {
+    await page.setViewportSize({width,height:750})
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),String(width))
+  }
+  await page.emulateMedia({media:'print'})
+  assert.equal(await visible.count(),304)
+  assert.deepEqual(errors,[])
+})

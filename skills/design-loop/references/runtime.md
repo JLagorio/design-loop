@@ -7,7 +7,7 @@ Use available Node 22.18+ on the 22 line or 24.11+ for the engine. Do not bootst
 ## Start and update a product
 
 1. Apply the [scope checks](discovery.md). When reading local state is permitted, use `status` and `recall TERM TERM` to find approved observations relevant to the task. Verify applicability before reuse.
-2. For init, follow [initialization](initialize.md). The installed `init` command writes the offline report, ranked backlog, inventory, profile and review plan. Use `audit` for the read-only equivalent. When scope is narrower than the product root, stay within scope and inspect manually.
+2. For init, follow [initialization](initialize.md). The installed `init` command writes the complete product map, application-wide coverage and diverse findings, plus one independent review plan. Use the stable report path and compare several areas before suggesting a targeted follow-up. Use `audit` for the read-only equivalent. When scope is narrower than the product root, stay within scope and inspect manually.
 3. For a refresh compare `status`, `history` and `drift` before saving. Use `init` to refresh the full baseline. A standalone `scan --write` only saves a source graph. `design` inspects style signals, `impact FILE` finds callers or consumers. Check coverage limits first. Keep tracked product code unchanged unless the user requested edits.
 4. For a read-only audit, verification or inquiry, omit all write and capture flags. `check` applies the static policy and returns 1 on a blocked check. A source fingerprint omits unscanned material. Independently exercise runtime claims and bind the actual artifacts for review.
 

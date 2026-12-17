@@ -3,6 +3,7 @@ import { lstatSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync
 import { join } from 'node:path'
 import { history, lastBaseline, rememberBaseline, save } from '../store/index.js'
 import type { Snapshot } from '../core/index.js'
+import { checkViews,prepareViews } from './views.js'
 import { Records } from '../../skills/design-loop/scripts/records.mjs'
 
 const parts = {
@@ -35,7 +36,22 @@ function paths(digest:string) {
   return {directory:dir, ...Object.fromEntries(keys.map(k => [k,dir + '/' + parts[k]])) as Contents}
 }
 
-export async function persist(root:string, snapshot:Snapshot, digest:string, contents:Contents) {
+function visible(digest:string) {
+  const archive = paths(digest)
+  return {
+    archive, directory:'.design-loop', report:'.design-loop/reports/baseline.html',
+    graph:'.design-loop/intelligence/application-graph.json', profile:'.design-loop/audits/profile.json',
+    baseline:'.design-loop/audits/baseline.json', coverage:'.design-loop/audits/coverage.json',
+    backlog:'.design-loop/backlog/findings.json', state:'.design-loop/state.sqlite', reviewPlan:archive.reviewPlan
+  }
+}
+
+export async function persist(root:string, snapshot:Snapshot, digest:string, contents:Contents, views:Record<string,string>) {
+  const publication = prepareViews(root,{
+    ...views,'reports/baseline.html':contents.report,'audits/baseline.json':contents.baseline,
+    'audits/profile.json':contents.profile,'backlog/findings.json':contents.backlog
+  })
+  await publication.preflight()
   const last = (await history(root)).runs[0]
   const sum = checksum(contents)
   const output = paths(digest)
@@ -45,7 +61,10 @@ export async function persist(root:string, snapshot:Snapshot, digest:string, con
     throw Error('Existing baseline differs. Preserve or move ' + output.directory + ' before retrying.')
   const same = last && last.sourceDigest === snapshot.sourceDigest && last.engine === snapshot.engine &&
     JSON.stringify(last.gate) === JSON.stringify(snapshot.gate)
-  const {run} = same ? last : await save(root,snapshot)
+  const {run} = same ? last : await save(root,snapshot).catch(error=>{
+    if (error.code==='EEXIST') throw Error('Graph report already exists outside this history. Restore the matching state.sqlite or preserve the previous cache and generated views outside .design-loop before retrying.')
+    throw error
+  })
   if (!prior) {
     const stage = mkdtempSync(join(root,'.design-loop/cache/.init-'))
     try {
@@ -53,17 +72,24 @@ export async function persist(root:string, snapshot:Snapshot, digest:string, con
       renameSync(stage,target)
     } finally { rmSync(stage,{recursive:true,force:true}) }
   }
-  await rememberBaseline(root,digest,sum,run)
-  return {...output,run,reused:!!prior}
+  let committed = false
+  try {
+    await rememberBaseline(root,digest,sum,run,publication.publish)
+    committed = true
+  } finally { publication.finish(committed) }
+  const {files,updated,preserved} = publication
+  return {...visible(digest),run,reused:!!prior && !updated.length,files,updated,preserved}
 }
 
 export async function baselineStatus(root:string, fingerprint:()=>string) {
   const latest = await lastBaseline(root)
   if (!latest) return {state:'missing'}
   const {digest,checksum:sum,run} = latest
-  const result = {...paths(digest),digest,run}
+  const result = {...visible(digest),digest,run}
   try {
     if (checksum(readBundle(root,digest)) !== sum) return {...result,state:'damaged'}
+    if (fingerprint() !== digest) return {...result,state:'stale'}
+    if (!await checkViews(root)) return {...result,state:'damaged'}
   } catch { return {...result,state:'damaged'} }
-  return {...result,state:fingerprint() === digest ? 'current' : 'stale'}
+  return {...result,state:'current'}
 }

@@ -21,13 +21,13 @@ function project(t:TestContext) {
 
 test('versioned TOML limits and thresholds are enforced without interpreting arbitrary settings', t => {
   const {root,file,write} = project(t)
-  assert.equal(policy(root).maxFiles,1500)
+  assert.equal(policy(root).maxFiles,6000)
   mkdirSync(file('.design-loop'))
   const config = (body:string) => write('.design-loop/config.toml',body)
   config(readFileSync('examples/config.toml','utf8'))
   assert.deepEqual(policy(root).browser,{widths:[375,768,1280],axe:true,timeoutMs:15000})
   for (const body of ['version=2','analysis=2022-01-01','gate=2023-01-03','browser=2021-04-01','run="project"','[browser]\nwidths=[400,400]',
-    '[analysis]\nmaxFiles=0','[gate]\nfailOn="ignore"','[browser]\nwidths=[13.2]']) {
+    '[analysis]\nmaxFiles=0','[analysis]\nmaxBytes=268435457','[gate]\nfailOn="ignore"','[browser]\nwidths=[13.2]']) {
     config('version=1\n'+body)
     assert.throws(()=>policy(root),/config.toml/)
   }
@@ -70,7 +70,7 @@ test('cache cannot be redirected and snapshots do not overwrite an existing repo
   rmSync(file(path))
   const first = await save(root,scanProduct(root))
   assert.equal(first.run,1)
-  linkSync(file('.design-loop/cache/analysis.sqlite'),other.file('copy'))
+  linkSync(file('.design-loop/state.sqlite'),other.file('copy'))
   await assert.rejects(save(root,scanProduct(root)),/Unsafe/)
 })
 
@@ -79,7 +79,7 @@ test('saved graph, tokens and findings evolve without persisting the raw source'
   write('card.css',':root{--ink:#111} .card{color:var(--ink)}')
   write('Card.tsx',`import './card.css'; export const Card=()=> <div>THE_PRIVATE_COPY</div>`)
   const first = await save(root,scanProduct(root))
-  for (const name of [first.report,'.design-loop/cache/analysis.sqlite'])
+  for (const name of [first.report,'.design-loop/state.sqlite'])
     assert.equal(readFileSync(file(name)).includes('THE_PRIVATE_COPY'),false)
   write('Page.tsx',`import {Card} from './Card'; export function Page(){return <Card/>}`)
   write('card.css',':root{--ink:#aaa} .card{color:var(--ink);background:#fff}')
@@ -141,7 +141,7 @@ test('a locked SQLite reader cannot strand a report or prevent later saves',asyn
   write('theme.css','p{color:red}')
   const scan = scanProduct(root)
   await save(root,scan)
-  const reader = new DatabaseSync(file('.design-loop/cache/analysis.sqlite'),{readOnly:true})
+  const reader = new DatabaseSync(file('.design-loop/state.sqlite'),{readOnly:true})
   try {
     reader.exec('BEGIN')
     reader.prepare('SELECT * FROM runs').get()

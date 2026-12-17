@@ -13,7 +13,7 @@ import { Records } from '../../skills/design-loop/scripts/records.mjs'
 
 const help = `Design Loop ${pkg.version}   ·   node engine.mjs COMMAND [--root DIR] [--json]
 
-  init [--read-only]          Analyze product, reuse, CSS, dependencies and Storybook. Save an offline baseline.
+  init [--read-only]          Map the full application. Save notes, registries, coverage, backlog and an offline report.
   audit                       Run the same analysis without writing.
   init-review --author ID --engineering ID --design ID    Prepare independent review packets.
   scan [--write]              Map sources, stories and design signals. Save a local snapshot on request.

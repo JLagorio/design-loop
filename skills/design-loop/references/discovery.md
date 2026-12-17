@@ -1,12 +1,12 @@
-# Discover a product one task at a time
+# Discover a product across areas
 
-Start from the user's question. Learn enough to explain a real task, where it can fail and which evidence would change the next decision. Expand only when another source could change that answer.
+For init, follow the [application-wide survey](initialize.md) before any scoped analysis. For targeted discovery, start from the user's question. Learn enough to explain a real task, where it can fail and which evidence would change the next decision. Expand only when another source could change that answer.
 
 ## Choose the operation
 
 | Request | Work | What changes |
 | --- | --- | --- |
-| Init | [Run the installed engine](initialize.md). Establish the actor, outcome, vocabulary, constraints and one representative workflow. | Save the offline analysis and review plan, then add relevant product knowledge. Reuse existing records. A second init leaves equivalent notes untouched. |
+| Init | [Run the installed engine](initialize.md). Map all detected areas and compare multiple workflows, their consumers and constraints. | Generate the full product tree, offline report, backlog and independent review sample. Reuse existing records. A second init leaves equivalent notes untouched. |
 | Refresh | Recheck the specified area or the sources behind a stale claim. Follow changes into dependent workflows. | Update only affected, supported statements. Show the change and preserve owner decisions and dissent. |
 | Scoped audit | Investigate a task, surface or concern against explicit expectations. | Report findings in the conversation. Write a report only if requested. No fixes, memory updates or initialization. |
 | Drift check | Compare recorded intent and prior observations with current evidence. | Report deltas and affected work. Update records only when a refresh is requested. |
@@ -35,7 +35,7 @@ The search samples direct children, one level inside common workspace groups and
 
 **Start with a question.** Identify an actor, trigger, object, intended result and expensive mistake. State what would distinguish success from a plausible false success. A visitor seeing a confirmation and the record surviving a restart are separate claims.
 
-**For an existing product**, follow one representative path. Begin with product vocabulary and an entry point, then trace the action to its actual state change, return path and one failure branch. Read the smallest useful slices of relevant documents, callers, contracts, tests and examples. Compare an adjacent task before claiming a product-wide convention. Record conflicting sources instead of averaging them.
+**For an existing product**, compare distinct paths across areas on init. For targeted questions follow the requested path. Begin with product vocabulary and an entry point, then trace the action to its actual state change, return path and one failure branch. Read the smallest useful slices of relevant documents, callers, contracts, tests and examples. Compare an adjacent task before claiming a product-wide convention. Record conflicting sources instead of averaging them.
 
 | Surface | Evidence worth tracing | Failure worth investigating |
 | --- | --- | --- |
@@ -56,7 +56,7 @@ Keep the durable summary small. Use the following files under `.design-loop/` wh
 
 - **PRODUCT.md** covers purpose, people, success signal, vocabulary, main task, boundaries and consequential unknowns.
 - **DESIGN.md** covers recurring structures, conventions, constraints, recovery and exceptions. For a service this might mean response semantics, retry rules and error guidance.
-- Split out **DOMAIN.md**, **USERS.md**, **ARCHITECTURE.md**, **NAVIGATION.md** or **INTERACTIONS.md** only when a topic merits independent reuse. Link the canonical source. Leave one-off feature details with that feature.
+- Init also maintains **DOMAIN.md**, **ARCHITECTURE.md**, **WORKFLOWS.md** and **NAVIGATION.md**. Add extra topic notes only when useful. Link the canonical source. Leave one-off feature details with that feature.
 
 ## Report discrepancies
 

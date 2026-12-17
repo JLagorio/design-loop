@@ -1,4 +1,4 @@
-import { closeSync, fstatSync, lstatSync, mkdirSync, openSync, unlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, linkSync, mkdtempSync, rmSync, closeSync, fstatSync, lstatSync, mkdirSync, openSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Snapshot } from '../core/index.js'
@@ -22,38 +22,78 @@ const schema = `
   PRAGMA application_id = ${app};
   PRAGMA user_version = 1;`
 
+const localIgnore = [
+  '# Local Design Loop runtime files', '/cache/', '/state.sqlite', '/state.sqlite-*', '/dispatch/', ''
+].join('\n')
+
 function storage(root: string, create: boolean) {
-  let dir = root
-  for (const segment of folder.split('/')) {
-    dir = join(dir, segment)
-    const meta = lstatSync(dir,{throwIfNoEntry:false})
-    if (!meta && create) mkdirSync(dir,{mode:0o700})
-    else if (!meta) return
-    else if (!meta.isDirectory()) throw Error('Expected local cache directories without links')
+  const dir = join(root,'.design-loop')
+  const cache = join(root,folder)
+  for (const path of [dir,cache]) {
+    const meta = lstatSync(path,{throwIfNoEntry:false})
+    if (!meta && create) mkdirSync(path,{mode:0o700})
+    else if (meta && !meta.isDirectory()) throw Error('Expected local cache directories without links')
   }
-  const file = join(dir, 'analysis.sqlite')
-  for (const suffix of ['', '-journal', '-wal', '-shm', '.tmp']) {
-    const meta = lstatSync(file+suffix,{throwIfNoEntry:false})
-    if (meta && (!meta.isFile() || meta.nlink !== 1)) throw Error('Unsafe cache file')
+  const file = join(dir,'state.sqlite')
+  const legacy = join(cache,'analysis.sqlite')
+  const present = (path:string) => !!lstatSync(path,{throwIfNoEntry:false})
+  for (const path of [file,...(!present(file) ? [legacy] : [])]) {
+    for (const suffix of ['', '-journal', '-wal', '-shm', '.tmp']) {
+      const meta = lstatSync(path+suffix,{throwIfNoEntry:false})
+      if (meta && (!meta.isFile() || meta.nlink !== 1 || (suffix && !present(path)))) throw Error('Unsafe cache file')
+    }
   }
-  if (!create && !lstatSync(file,{throwIfNoEntry:false})) return
-  if (create && !lstatSync(join(dir,'.gitignore'),{throwIfNoEntry:false}))
-    writeFileSync(join(dir,'.gitignore'), '*\n', {flag:'wx',mode:0o600})
-  return file
+  const exists = present(file)
+  const migrate = !exists && present(legacy)
+  if (!create && !exists && !migrate) return
+  if (create) {
+    for (const [path,body] of [[join(dir,'.gitignore'),localIgnore],[join(cache,'.gitignore'),'*\n']]) {
+      if (!present(path)) writeFileSync(path,body,{flag:'wx',mode:0o600})
+    }
+  }
+  return {file,legacy,cache,exists,migrate}
+}
+
+function validate(db:DatabaseSync) {
+  if (db.prepare('PRAGMA application_id').get()?.application_id !== app ||
+      db.prepare('PRAGMA user_version').get()?.user_version !== 1)
+    throw Error('Unrecognized cache. Preserve it and choose a clean application cache.')
 }
 
 async function connect(root: string, create: boolean) {
-  const file = storage(root, create)
-  if (!file) return
-  const fresh = !lstatSync(file,{throwIfNoEntry:false})
-  const { DatabaseSync } = await import('node:sqlite')
-  const db = new DatabaseSync(file,{readOnly:!create})
+  const paths = storage(root,create)
+  if (!paths) return
+  const {file,legacy,cache,exists,migrate} = paths
+  const { DatabaseSync,backup } = await import('node:sqlite')
+  // Stage a complete SQLite file before publishing it. A v0.4.0 database is
+  // always opened read-only, including on the first persistent upgrade.
+  if (create && !exists) {
+    const stage = mkdtempSync(join(cache,'.sqlite-'))
+    const target = join(stage,'new.sqlite')
+    try {
+      if (migrate) {
+        const original = new DatabaseSync(legacy,{readOnly:true})
+        try {
+          original.exec('PRAGMA trusted_schema = OFF')
+          validate(original)
+          await backup(original,target)
+        } finally { original.close() }
+      } else {
+        const fresh = new DatabaseSync(target)
+        try { fresh.exec('BEGIN IMMEDIATE;' + schema + 'COMMIT;') }
+        finally { fresh.close() }
+      }
+      chmodSync(target,0o600)
+      // Publish only if still absent. A concurrent creator may have won.
+      try { linkSync(target,file) }
+      catch (error) { if ((error as NodeJS.ErrnoException).code!=='EEXIST') throw error }
+    } finally { rmSync(stage,{recursive:true,force:true}) }
+    storage(root,false)
+  }
+  const db = new DatabaseSync(!create && migrate ? legacy : file,{readOnly:!create})
   try {
     db.exec('PRAGMA trusted_schema = OFF; PRAGMA busy_timeout = 2000;')
-    if (fresh && create) db.exec('BEGIN IMMEDIATE;' + schema + 'COMMIT;')
-    if (db.prepare('PRAGMA application_id').get()?.application_id !== app ||
-        db.prepare('PRAGMA user_version').get()?.user_version !== 1)
-      throw Error('Unrecognized cache. Preserve it and choose a clean application cache.')
+    validate(db)
     return db
   } catch (error) {
     db.close()
@@ -158,13 +198,23 @@ export async function lastBaseline(root:string) {
   } finally { db.close() }
 }
 
-export async function rememberBaseline(root:string, digest:string, checksum:string, run:number) {
+export async function rememberBaseline(root:string, digest:string, checksum:string, run:number,
+  publish:(db:DatabaseSync)=>void) {
   const db = (await connect(root,true))!
   try {
     db.exec('BEGIN IMMEDIATE; CREATE TABLE IF NOT EXISTS baselines (id INTEGER PRIMARY KEY, digest TEXT NOT NULL, checksum TEXT NOT NULL, run INTEGER REFERENCES runs)')
+    publish(db)
     const prior = db.prepare('SELECT * FROM baselines ORDER BY id DESC LIMIT 1').get()
     if (!prior || prior.digest !== digest || prior.checksum !== checksum || prior.run !== run)
       db.prepare('INSERT INTO baselines VALUES(NULL,?,?,?)').run(digest,checksum,run)
     db.exec('COMMIT')
   } finally { db.close() }
+}
+
+export async function viewManifest(root:string) {
+  const db = await connect(root,false)
+  try {
+    if (!db || !db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='generated_files'").get()) return
+    return db.prepare('SELECT path, hash FROM generated_files').all().map(r=>({path:String(r.path),hash:String(r.hash)}))
+  } finally { db?.close() }
 }

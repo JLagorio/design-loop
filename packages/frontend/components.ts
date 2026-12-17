@@ -1,3 +1,4 @@
+import { boundedFindings } from '../discovery/findings.js'
 import { example as fixture } from '../discovery/examples.js'
 import type { File, JSXElement, JSXOpeningElement, Node } from '@babel/types'
 import type { Graph } from '../discovery/index.js'
@@ -117,8 +118,8 @@ function append<T>(bucket:Map<string,T[]>, id:string, entry:T) {
 }
 
 export function analyzeComponents(files:Map<string,string>, graph:Pick<Graph,'nodes'|'edges'>) {
-  const findings:Finding[] = []
   const limits = new Set<string>()
+  const {add:report,finish} = boundedFindings<Finding>(250,limits,'Component findings limited to 250 groups')
   const stats = {components:0, sharedControls:0, nativeControls:0, styledNativeControls:0,
     reuseCandidates:0, competingControls:0, repeatedPatterns:0}
   const shared = new Map<string,Site>()
@@ -221,10 +222,6 @@ export function analyzeComponents(files:Map<string,string>, graph:Pick<Graph,'no
   stats.sharedControls = shared.size
   const repeats = new Map<string,Site[]>()
   const competitors = new Map<string,Site[]>()
-  function report(finding:Finding) {
-    if (findings.length < 250) findings.push(finding)
-    else limits.add('Component findings limited to 250 groups')
-  }
   for (const {site, kind, signature, direct} of candidates) {
     const id = key(site.file, kind)
     const provider = shared.get(id)
@@ -263,5 +260,5 @@ export function analyzeComponents(files:Map<string,string>, graph:Pick<Graph,'no
   grouped(competitors, 'competing-control', ' local components each implement a styled control of the same kind.', 2)
   grouped(repeats, 'repeated-control', ' native controls repeat the same styling signature across files.', 2)
   grouped(patterns, 'repeated-jsx', ' styled containers repeat the same direct child tags across files.', 3)
-  return {stats, findings, limits:[...limits].sort()}
+  return {stats, findings:finish(), limits:[...limits].sort()}
 }

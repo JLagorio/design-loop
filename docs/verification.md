@@ -1,31 +1,38 @@
-# Verification report · 0.4.0 beta
+# Verification report · 0.4.1 beta
 
-The principal regression case is an existing application with just two notes. The executable must inspect the application, produce a real report and preserve both files. Tests used disposable synthetic products and local client profiles. No company application, model session or API key was used.
+This release tests two things together. A plain init should produce an inspectable project map and represent the application even when one folder or screen dominates the input. All examples here are synthetic. The [previous report](verification-0.4.0.md) covers the original executable init.
 
-## Evidence
+## Regression results
+
+An independent test generated 1,259 eligible files totaling about 19 MiB. It placed a large collection of utilities ahead of shared controls and several feature areas, along with an ignored reference and a nested checkout. The test ran the released 0.4.0 bundle and the new standalone bundle on the same checkout.
+
+| Observation | 0.4.0 | 0.4.1 |
+| --- | --- | --- |
+| Supported files read | 961 | 1,259 of 1,259 |
+| Component declarations | 0 | 116 |
+| Potential control reuse | 0 | 110 |
+| Gallery signal | Unrelated index included | No gallery detected in the product |
+| Distinct areas represented in the leading findings | 0 | 6 |
+
+With the 0.4.1 byte cap explicitly reduced to 16 MiB, 1,079 files fit. The shared controls still appeared. The report explicitly marked incomplete coverage. Reducing the file cap to 100 retained representatives of all eight source areas. An unchanged rerun preserved all 24 checked paths. Results depend on project structure, limits and source syntax.
+
+A second test generated 450 styled buttons in one area and one in each of five others. A third used 1,200 focus rules and five quieter stylesheets. Both originally saturated the analyzer before the planner saw later areas. After correcting retention, each generated six leads across six areas. See [the coverage policy](area-coverage.md) and [budget regressions](../tests/engine/finding-budget.test.ts).
+
+## Release checks
 
 | Scope | Observations |
 | --- | --- |
-| Clean Linux checkout | Node 24.24.0, strict TypeScript, reproducible bundle and license checks. 140 tests passed with zero skips, including Chromium. |
-| Standalone engine | All eight [application scenarios](../evaluations/README.md) passed on Node 22.18.0 and 24.24.0 outside the development dependency tree. |
-| Native packages | Codex CLI 0.172.0-alpha.2, Claude Code 2.1.351, Gemini CLI 0.74.0 and Antigravity CLI 1.5.32 installed and discovered the package. A harness ran the engine from each installed copy. All four identified the seeded custom control, generated offline HTML and preserved existing product and design notes. |
-| Migration and repeat runs | Re-selecting the plugin using a refreshed local Codex source upgraded 0.3.0 to 0.4.0. A separate v0.3.0 graph and SQLite history survived init. Repeat input reused the report. Rust-only changes invalidated the baseline without duplicating the graph. Tampered reports were preserved. |
-| Frontend | Independent probes tested private and shared buttons, import cycles, direct I/O, CSS tokens across sibling apps, malformed config and capped results. A synthetic inbox yielded a focus warning, a shared view importing feature code and a styled native button with a related shared implementation. |
-| Offline report | Controls, search, filtering, reset, narrow layout, printing and reading without JavaScript were exercised. The generated example fit widths from 320 to 1440 CSS pixels. |
-| Storybook | Storybook 11.0.7 built seven stories. All 14 Chromium cases at widths 375 and 1280 passed play assertions and axe checks. Separate keyboard, retry and visual regression checks passed. |
-| Review lifecycle | Tests exercised role separation, pending status, original case retention, stale evidence and repair limits across review IDs. Synthetic reviewer responses exercise the protocol only. |
-
-## Corrections from independent tests
-
-- A private button helper in a feature could be suggested for reuse across unrelated screens. Directory-based matches now require an exported control.
-- A token in a sibling application could obscure one-off styles. The style analysis now counts values inside the detected app or package.
-- A less-than comparison could count as JSX. JSX coverage now requires parsed JSX. Fixtures and stories no longer supply production UI coverage.
-- A skipped Storybook link could change the report without changing its fingerprint. Profile limits now participate in identity.
-- A repeat assignment with different identities conflicted with immutable evidence. The handoff now identifies the review ID and explains resumption or reassignment.
+| Clean Linux checkout | Node 24.24.0, strict TypeScript, byte-for-byte bundle and license checks. 175 tests passed with zero skips, including Chromium. |
+| Standalone bundle | Eight [application scenarios](../evaluations/README.md) passed on Node 22.18.0 and 24.24.0. |
+| Installed copies | Codex CLI 0.172.0-alpha.2, Claude Code 2.1.351, Gemini CLI 0.74.0 and Antigravity CLI 1.5.32 installed and discovered the package. A harness invoked each installed engine. All four produced the six notes, eleven registries, five working directories, dashboard and SQLite database. They found distinct issues across two areas and preserved owner text. |
+| Upgrade | A fresh local Codex marketplace profile went from 0.4.0 to 0.4.1. The upgraded executable passed the same installation test. Separate SQLite migration probes preserved the legacy file, notes and review history. |
+| Output integrity | Tests covered missing registries, manual edits, preflight conflicts, redirected paths and unchanged refresh. The engine preserved an edited report and kept graph history unchanged after a conflicting refresh. |
+| Offline report | Chromium exercised area filters, paging beyond 300 rows, reset, search, printing, narrow layouts and viewing without JavaScript. |
+| Storybook | The example built seven stories. All 14 Chromium cases at 375 and 1280 CSS pixels passed play and axe checks. Separate keyboard, retry and visual regression tests passed. |
 
 ## Limits
 
-The client checks used local marketplace sources. They exercise package registration and the installed executable. They do not show that a live model on every client will follow a short prompt or that a work machine is running the updated copy. An actual field run is the next release criterion. Static findings remain candidates until verified against the intended behavior and rendered application. See [scope and evidence](init.md), [the previous beta](verification-0.3.md) and [the roadmap](roadmap.md).
+The client checks used local marketplace sources and directly exercised the installed executable. Live model selection, the contents of any particular work repository and actual reviewer judgment need field testing. Unobserved layers are left explicit. Static checks alone cannot verify a rendered workflow.
 
 ## Reproduce
 

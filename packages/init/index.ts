@@ -10,6 +10,9 @@ import { analyzeArchitecture } from '../frontend/architecture.js'
 import { analyzeStyles } from '../frontend/styles.js'
 import { coordinate } from '../reviews/index.js'
 import { Records } from '../../skills/design-loop/scripts/records.mjs'
+import { planBreadth } from './breadth.js'
+import { registries } from './registries.js'
+import { notes } from './notes.js'
 import { renderBaseline } from './report.js'
 import { persist, baselineStatus } from './persistence.js'
 import type { Baseline, Finding } from './types.js'
@@ -38,18 +41,8 @@ function rank(f:Finding) {
   return (example.test(f.file) ? 300 : 0) + ({error:0,warning:100,info:200}[f.severity]) + (index === -1 ? 50 : index)
 }
 
-// Keep the short list useful even if one noisy rule repeats hundreds of times.
-function shortlist(findings:Finding[]) {
-  const top:Finding[] = []
-  for (const f of findings) {
-    if (!top.some(g => g.rule === f.rule)) top.push(f)
-    if (top.length === 3) break
-  }
-  return top
-}
-
 function fingerprint(settings:ReturnType<typeof policy>, sources:ReturnType<typeof scan>, project:ReturnType<typeof profile>) {
-  return createHash('sha256').update(JSON.stringify([pkg.version, settings, sources.sourceDigest, sources.limits, project.digest, project.limits])).digest('hex')
+  return createHash('sha256').update(JSON.stringify([pkg.version, settings, sources.sourceDigest, sources.limits, sources.coverage, project.digest, project.limits])).digest('hex')
 }
 function current(root:string) {
   const settings = policy(root)
@@ -57,25 +50,16 @@ function current(root:string) {
 }
 export const initStatus = (root:string) => baselineStatus(root,()=>current(root))
 
-function plan(data:Baseline, sources:Map<string,string>) {
-  const selected = new Set<string>()
-  function add(file:string) {
-    if (selected.size < 32 && sources.get(file)?.length) selected.add(file)
-  }
-  for (const item of shortlist(data.findings)) {
-    add(item.file)
-    for (const site of item.related ?? []) add(site.file)
-  }
-  for (const file of sources.keys()) if (/(?:^|\/)(?:app|index|main|routes?)\.[jt]sx?$/i.test(file)) add(file)
-  for (const item of data.findings) add(item.file)
-  for (const file of sources.keys()) add(file)
+function plan(data:Baseline, breadth:ReturnType<typeof planBreadth>) {
   const id = 'init-' + data.digest.slice(0,20)
+  const sampled = breadth.areas.filter(area=>area.reviewFiles.length)
+  const chosen = [...sampled.filter(area=>area.uiFiles),...sampled.filter(area=>!area.uiFiles)].slice(0,6)
   return {version:1,id,task:id,kind:'init',author:'',roles:['engineering','design'],reviewers:{},
-    goal:'Independently trace one actual workflow within these files. Identify the most consequential issue, evidence, counterexample and smallest safe improvement.',
-    files:[...selected].sort(),cases:[
-      {id:'workflow',expected:'A real entry point, intended outcome, failure state and recovery are traceable. Unobserved behavior stays explicitly unverified.'},
-      {id:'reuse',expected:'Compare a control and its styling with an existing implementation or explain why there is no equivalent. Check keyboard and responsive behavior.'},
-      {id:'structure',expected:'Trace dependencies and state ownership. Distinguish justified local exceptions from duplicate responsibilities.'}
+    goal:'Independently inspect the application across the assigned areas. Compare distinct tasks and shared UI. Report omitted areas and counterexamples. Do not select a single feature for an implementation deep dive.',
+    files:breadth.reviewFiles,cases:[
+      ...chosen.map(({id},i)=>({id:'area-'+(i+1),expected:'Inspect '+JSON.stringify(id)+' within the sample. Cite an entry or consumer, an observed behavior or issue, and what remains unknown. Record an explicit gap when evidence is missing.'})),
+      {id:'reuse',expected:'Compare controls, shared variants and styling across the available surfaces. Check accessibility and responsive behavior independently. Report missing rendered evidence.'},
+      {id:'structure',expected:'Trace dependencies and ownership across the sample. Distinguish justified exceptions from duplicated work and identify unreviewed boundaries.'}
     ]}
 }
 
@@ -97,16 +81,19 @@ export async function initialize(root:string, readOnly = false) {
   const components = analyzeComponents(sources.files,snapshot)
   const styles = analyzeStyles(sources.files,snapshot)
   const architecture = analyzeArchitecture(sources.files,snapshot)
-  const findings:Finding[] = snapshot.findings.map(normalize)
+  const ranked:Finding[] = snapshot.findings.map(normalize)
   for (const [category,result] of [['components',components],['styles',styles],['architecture',architecture]] as const)
-    for (const f of result.findings) findings.push({...f,category})
-  findings.sort((a,b)=>rank(a)-rank(b) || (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line-b.line))
+    for (const f of result.findings) ranked.push({...f,category})
+  ranked.sort((a,b)=>rank(a)-rank(b) || (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line-b.line))
+  const breadth = planBreadth(sources.files,snapshot,ranked)
+  const {areas,top,findings} = breadth
+  const coverageDetail = sources.coverage
   const {stack,appRoots,backend,storybook} = project
   const {blockers:_, ...original} = snapshot.counts
   const counts = {...original,findings:findings.length}
   const c = components.stats, s = styles.stats, a = architecture.stats, p = project.stats
   const incomplete = snapshot.findings.some(f=>f.rule.startsWith('unsupported-'))
-  const limits = [...new Set([...snapshot.limits,...project.limits,...components.limits,...styles.limits,...architecture.limits,
+  const limits = [...new Set([...snapshot.limits,...project.limits,...components.limits,...styles.limits,...architecture.limits,...breadth.limits,
     ...(!s.cssFiles && !s.jsxFiles ? ['No production CSS or JSX was analyzed. A manual design assessment is required.'] : []),
     ...(!counts.files ? ['No supported UI sources. Confirm the product root or perform a manual stack review.'] : []),
     ...(incomplete ? ['Unparsed sources reduce coverage.'] : [])])].sort()
@@ -114,6 +101,8 @@ export async function initialize(root:string, readOnly = false) {
   function staticStep(name:string, inputs:number, issues:string[], detail:string) {
     stages.push({name,state:!inputs ? 'skipped' : issues.length || incomplete || sources.limits.length ? 'partial' : 'complete',detail})
   }
+  staticStep('Application scope',counts.files,sources.limits,
+    qty(areas.length,'production area')+' · '+qty(areas.filter(a=>a.reviewFiles.length).length,'area')+' in the review sample. Check the coverage inventory for omissions.')
   staticStep('Product map',counts.files+p.backendFiles+p.packages,project.limits,
     [qty(p.packages,'manifest'),qty(p.backendFiles,'backend file'),qty(counts.files,'source file')].join(', ')+'. '+(stack.join(', ') || 'No framework identified.'))
   staticStep('Component reuse',s.jsxFiles,components.limits,
@@ -129,24 +118,32 @@ export async function initialize(root:string, readOnly = false) {
     qty(counts.tokens,'token')+'. '+qty(findings.filter(f=>f.category==='design').length,'design finding')+'. Check actual focus, contrast and layout in the product.')
   staticStep('Storybook inventory',storybook.state==='not-detected' ? 0 : 1,storybook.state==='invalid-index' ? ['index'] : [],
     storybook.state+' · '+qty(p.sourceStories,'source story','source stories')+', '+p.indexedStories+' indexed, '+qty(p.unlinkedComponents,'component')+' without an observed link. Build freshness unknown.')
-  stages.push({name:'Rendered experience',state:'pending',detail:'Exercise a primary workflow at narrow and wide widths, including keyboard input, failure and recovery.'},
+  stages.push({name:'Rendered experience',state:'pending',detail:'Compare distinct screens at narrow and wide widths, including keyboard use, loading, failure and recovery.'},
     {name:'Independent review',state:'pending',detail:'Assign separate design and engineering reviewers. Use status for subsequent review results.'})
-  const top = shortlist(findings)
   const next = !counts.files || !(s.cssFiles+s.jsxFiles) ? 'Confirm the application root and manually inspect unsupported UI sources.' :
-    top.length ? top[0].file+':'+top[0].line+' · '+top[0].action : 'Check the main user journey in an approved preview at narrow and wide widths.'
-  const data:Baseline = {version:1,engine:pkg.version,digest,sourceDigest:snapshot.sourceDigest,counts,
+    coverageDetail.skippedFiles || !coverageDetail.enumerationComplete ? 'Review omissions in the coverage inventory before drawing conclusions about reuse or architecture.' :
+    top.length ? top[0].file+':'+top[0].line+' · '+top[0].action : 'Compare representative user journeys in an approved preview at narrow and wide widths.'
+  const data:Baseline = {version:1,engine:pkg.version,digest,sourceDigest:snapshot.sourceDigest,counts,areas,coverageDetail,
     stats:{components:c,styles:s,architecture:a,profile:p},stack,appRoots,backend,storybook,stages,findings,limits,next}
-  const review = plan(data,sources.files)
+  const review = plan(data,breadth)
   const coverage = !counts.files || !(s.cssFiles+s.jsxFiles) ? 'unsupported' : limits.length ? 'partial' : 'scanned'
-  const result = {...data,coverage,top,reviewId:review.id,readOnly}
+  const result = {...data,coverage,coverageDetail,areas,top,reviewId:review.id,readOnly}
   if (readOnly) return {...result,saved:null}
   if (current(root) !== digest) throw Error('Product changed during init. Retry on a stable revision.')
   const {nodes,edges,tokens,scales} = snapshot
+  const outputs:Record<string,string> = notes(data,snapshot,project,sources.files)
+  for (const [name,body] of Object.entries(registries(data,snapshot,project,sources.files))) {
+    outputs[name] = JSON.stringify(body,null,2)+'\n'
+  }
+  outputs['audits/coverage.json'] = JSON.stringify({
+    version:1,engine:pkg.version,digest,coverage,...coverageDetail,productionAreas:areas,limits,
+    reviewSample:{files:review.files,areas:areas.filter(a=>a.reviewFiles.length).map(a=>a.id),verification:'pending'}
+  },null,2)+'\n'
   const saved = await persist(root,snapshot,digest,{
     report:renderBaseline(data),baseline:JSON.stringify(data),
     graph:JSON.stringify({digest,nodes,edges,tokens,scales,cycles:architecture.cycles}),
     profile:JSON.stringify(project),backlog:JSON.stringify({digest,top,findings}),reviewPlan:JSON.stringify(review)
-  })
+  },outputs)
   return {...result,saved}
 }
 
@@ -156,16 +153,27 @@ function qty(n:number, one:string, many = one + 's') {
 
 export function describe(data:Awaited<ReturnType<typeof initialize>>) {
   const c = data.counts
+  const scope = data.coverageDetail
+  const severe = data.findings.filter(f=>f.severity==='error' && !data.top.includes(f)).length
+  const skipped = scope.areas.filter(a=>a.skippedFiles).sort((a,b)=>b.skippedFiles-a.skippedFiles)
   return [
     'Design Loop '+data.engine+' · '+(data.readOnly ? 'Read-only audit' : 'Init')+' · Static coverage '+data.coverage,
     [qty(c.files,'source'),qty(c.components,'component'),qty(c.stories,'story','stories'),qty(c.tokens,'token'),qty(c.findings,'finding')].join(' · '),
+    'Source coverage · '+scope.scannedFiles+' of '+scope.eligibleFiles+' eligible files indexed · '+qty(scope.skippedFiles,'file')+' omitted'+
+      (scope.enumerationComplete ? '' : ' · directory enumeration incomplete'),
+    'Area sample · '+(data.areas.filter(a=>a.reviewFiles.length).slice(0,12).map(a=>a.id+' ('+a.findings+')').join(', ') || 'No production areas sampled'),
+    ...skipped.slice(0,6).map(a=>'Partial · '+a.area+' · '+a.scannedFiles+' of '+a.eligibleFiles+' files'),
+    ...(scope.skippedFiles || !scope.enumerationComplete ? ['Incomplete coverage. Zero matches cannot establish absence across the application.'] : []),
+    ...(severe ? [qty(severe,'additional error')+' in the full backlog.'] : []),
     ...data.stages.map(s=>s.name+' ['+s.state+']  '+s.detail),
     ...data.limits.slice(0,8).map(s=>'Limit · '+s),
     ...data.top.map((f,i)=>(i+1)+'. '+f.file+':'+f.line+' · '+f.rule+' ('+f.confidence+')\n   '+f.message+
       (f.related?.length ? ' Compare '+f.related[0].file+':'+f.related[0].line+'.' : '')+'\n   '+f.action),
     ...(data.top.length ? [] : ['Next · '+data.next]),
     ...(data.saved ? [(data.saved.reused?'Reused':'Saved')+' report · '+data.saved.report,
-      'Baseline · '+data.saved.baseline,'Inventory · '+data.saved.graph,'Profile · '+data.saved.profile,
+      'Product map · '+qty(data.saved.files.length,'file')+' and '+data.saved.state+
+        (data.saved.preserved.length ? ' · Preserved owner notes '+data.saved.preserved.join(', ') : ''),
+      'Coverage · '+data.saved.coverage,'Baseline · '+data.saved.baseline,'Inventory · '+data.saved.graph,'Profile · '+data.saved.profile,
       'Backlog · '+data.saved.backlog,'Review plan · '+data.saved.reviewPlan,'Review ID · '+data.reviewId] : ['Read only · No files written.'])
   ].join('\n')
 }

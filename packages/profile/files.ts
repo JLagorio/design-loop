@@ -1,5 +1,6 @@
 import { closeSync, constants, fstatSync, lstatSync, openSync, opendirSync, readSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { exclusions } from '../discovery/exclusions.js'
 
 // Keep the discovery scanner's exclusions. The two exceptions are Storybook
 // configuration and a single known filename in each conventional build directory.
@@ -13,6 +14,7 @@ export function* inputs(root:string, limits:Set<string>, wanted:(file:string, na
   try {
     if (!root.trim() || !lstatSync(home).isDirectory()) throw Error()
   } catch { throw Error('Choose a readable product directory') }
+  const policy = exclusions(home,limits)
   const queue = [{prefix:'',depth:0}]
   let entries = 0, files = 0, bytes = 0
   directories: for (const {prefix,depth} of queue) {
@@ -27,6 +29,7 @@ export function* inputs(root:string, limits:Set<string>, wanted:(file:string, na
         const handle = opendirSync(dir)
         try {
           for (let row; (row = handle.readSync());) {
+            if (row.name === '.design-loop') continue
             if (++entries > max.entries) { limits.add('Profile entry budget reached'); return }
             if (names.length === max.width) { limits.add('Oversized profile directory skipped'); continue directories }
             names.push(row.name)
@@ -47,6 +50,7 @@ export function* inputs(root:string, limits:Set<string>, wanted:(file:string, na
         const stat = lstatSync(path, {throwIfNoEntry:false})
         if (!stat) continue
         if (stat.isSymbolicLink()) { limits.add('Profile links skipped'); continue }
+        if (policy.skip(file,stat.isDirectory(),true)) continue
         if (stat.isDirectory()) {
           if (build) continue
           if (depth >= max.depth || queue.length >= max.directories) limits.add('Profile directory budget reached')

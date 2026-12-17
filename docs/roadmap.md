@@ -5,6 +5,7 @@ The next milestone depends on what real installations reveal. These are proposed
 | Version | Product question | Evidence required to advance |
 | --- | --- | --- |
 | 0.4 | Does init produce useful evidence on an existing product? | A field run with the expected engine version, a readable report, a credible finding or a specific missed issue, and an unchanged rerun. |
+| 0.4.1 | Did the survey reach the actual interface and preserve a complete map? | Verify all 24 requested paths, per-area coverage and independent sampling. Repeat on a previously truncated application and compare a quiet area with the noisiest one. |
 | 0.4.x | Can another session resume a failed save without losing scope? | Freeze the feature record and verify each required scenario, forbidden effect and evidence type across an interrupted handoff. Retain focus, selection and draft through cancel and retry. Prove persistence independently. |
 | 0.5 | Can it trace from a task to a screen, shared component, data change and test? | Convert field misses into minimal synthetic regressions. Test aliases, shared packages and local design-system conventions. Show whether the same issue recurs after a fix. |
 | 0.6 | Can it diagnose the rendered workflow? | Reproduce hierarchy, density, keyboard and responsive failures on an approved running product. Link evidence back to the owning source. |

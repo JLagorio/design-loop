@@ -1,8 +1,8 @@
 # Design Loop
 
-**0.4.0 beta · Product and frontend audits for Codex, Claude Code, Gemini CLI and Antigravity.**
+**0.4.1 beta · Product and frontend audits for Codex, Claude Code, Gemini CLI and Antigravity.**
 
-Install once in your coding client. Open an application and run **Design Loop init**. The bundled engine inspects the selected checkout, generates an offline report with source locations and prepares a review plan. The agent then traces a real workflow and checks the evidence. Existing application code and owner notes stay in place.
+Install once in your coding client. Open an application and run **Design Loop init**. The bundled engine inspects the selected checkout, generates an offline report with source locations and prepares a review plan. The agent compares distinct product areas, shared controls and architecture. A feature deep dive is a separate request. Existing application code and owner notes stay in place.
 
 The engine uses an existing Node runtime (22.18+ on the 22 line or 24.11+). There is no Python installer, app dependency, hosted service, or package install in the target repository.
 
@@ -23,9 +23,9 @@ Use a fresh session in the **target application**. The Codex and Gemini names ar
 
 ## First five minutes
 
-**Upgrading from 0.3?** [Refresh the source](docs/working-guide.md#upgrade-an-existing-install) and update the installed plugin in your client. Start a fresh session in the target application and use the qualified command above. Keep your existing notes. The first response should identify **0.4.0**, scope, counts, limits, pending checks and a path ending in `baseline.html`. If all you receive is Markdown, initialization is incomplete.
+**Upgrading from 0.3 or 0.4.0?** [Refresh the installed copy](docs/working-guide.md#upgrade-an-existing-install) in your client. Open a fresh session in the target application. Keep your existing notes, review evidence and cache. Run the qualified init command above. Expect **0.4.1**, eligible versus scanned counts, omitted areas and an application-wide summary. A few feature-specific review packets alone mean initialization is incomplete.
 
-Open the returned report under `.design-loop/cache/init-<id>/`. Try filtering by Components, Styles and Architecture. Inspect a proposed replacement side by side with its cited implementation. A styled native button can be appropriate when an existing button lacks the required behavior. Run init again on the same checkout to reuse the report. Change an eligible source and ask for status to see the baseline become stale.
+Open **`.design-loop/reports/baseline.html`**. Check the area list against the application. Filter by components, styles and architecture. Compare a suspect native control with its related implementation. Check the source locations and gaps in [the project map](docs/init.md#local-evidence). Repeat init on the same checkout to reuse unchanged files. After changing an eligible source, ask for status to see whether the baseline is stale.
 
 Use `audit` for a read-only evaluation. For a blank project or an unsupported UI stack, expect the agent to explain what it could inspect and trace a task manually. Only a trusted preview and independent checks can establish how the design works in practice.
 
@@ -58,6 +58,7 @@ The plugin never rewrites itself or silently transfers customer or company knowl
 | Layer | What runs |
 | --- | --- |
 | [Native entry point](skills/design-loop/SKILL.md) and [CLI](apps/cli/index.ts) | One skill per client selects the workflow and calls the shipped engine. |
+| [Application areas](docs/area-coverage.md) and [registries](docs/registries.md) | Scan coverage, representative workflows, cross-area priorities and independent review samples. |
 | [Discovery](packages/discovery/README.md) | JavaScript and TypeScript syntax trees, imports, JSX, CSS tokens, story associations and reverse dependencies. |
 | [Design audit](docs/design-audit.md) | Tokens, scales, duplicated styles, contrast, focus and keyboard signals with file and line references. |
 | [Components](docs/component-reuse.md), [styles](docs/style-reuse.md) and [architecture](docs/architecture-audit.md) | Native controls, competing abstractions, one-off styles, import cycles and shared UI boundaries. |

@@ -25,7 +25,7 @@ codex plugin add design-loop@design-loop
 codex plugin list --json
 ```
 
-In a disposable local Codex profile, selecting the same plugin again after updating the local source replaced 0.3.0 with 0.4.0. Reopen your session and verify the installed version. Keep the project's old notes and evidence. In other clients, refresh the source through the native plugin or extension manager and update the installed copy.
+In a disposable local Codex profile, selecting the same plugin again after updating the local source replaced the older version. Reopen your session and verify the installed version. Keep the project's old notes and evidence. In other clients, refresh the source through the native plugin or extension manager and update the installed copy.
 
 ## Start with a task
 
@@ -44,11 +44,13 @@ The work runs during agent sessions. There is no background watcher. The host re
 | Under the product's `.design-loop/` | Purpose |
 | --- | --- |
 | `PRODUCT.md` and `DESIGN.md` | Compact current facts, source links, constraints and unknowns. Existing canonical docs can stay where they are. |
-| `DOMAIN.md`, `USERS.md`, `ARCHITECTURE.md`, `NAVIGATION.md`, `INTERACTIONS.md` | Optional topic notes added only when useful. |
+| `DOMAIN.md`, `ARCHITECTURE.md`, `NAVIGATION.md`, `WORKFLOWS.md` | Domain vocabulary, dependencies, route evidence and workflow checks from init. |
+| `intelligence/`, `design-system/`, `storybook/` | [Eleven registries](registries.md) for source, design and gallery coverage. |
+| `audits/`, `backlog/`, `reports/baseline.html` | [Coverage and findings](init.md#local-evidence) with the current offline report. |
 | `features/<id>/` | Working notes, task scenarios, prototype or reference files and artifacts. |
 | `reviews/`, `decisions/` | Evidence, review identity and explicit owner decisions bound to the reviewed material. |
 | `knowledge/`, `retired/` | Reusable candidates and withdrawal markers. Only accepted, current lessons are eligible for recall. |
-| `cache/`, `config.toml` | Local scan history, offline reports and optional [validated defaults](runtime.md). |
+| `state.sqlite`, `cache/`, `config.toml` | Local scan history, archived reports and optional [validated defaults](runtime.md). |
 | `dispatch/`, `review-plan.json` | [Independent assignments](reviews.md) and returned evidence. |
 | `learning/` | [Frozen observation batches and comparison results](learning-engine.md). |
 | `BOARD.md` | Optional on-demand snapshot. Ask for board in chat for a read-only overview. |

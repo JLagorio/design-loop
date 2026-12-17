@@ -6,7 +6,7 @@ import schema from '../../schemas/config.schema.json' with { type: 'json' }
 
 type Policy = {
   version: 1
-  analysis?: { maxFiles?: number }
+  analysis?: { maxFiles?: number, maxBytes?: number }
   gate?: { failOn?: 'warning' | 'error' }
   browser?: { widths?: number[], timeoutMs?: number, axe?: boolean }
 }
@@ -43,7 +43,7 @@ export function policy(root: string) {
     }
   }
   return {
-    version:1, maxFiles:config.analysis?.maxFiles ?? 1500, failOn:config.gate?.failOn ?? 'warning',
+    version:1, maxFiles:config.analysis?.maxFiles ?? 6000, maxBytes:config.analysis?.maxBytes ?? 64 * 1024 * 1024, failOn:config.gate?.failOn ?? 'warning',
     browser:{widths:[375,1280], timeoutMs:15000, axe:false, ...config.browser}
   }
 }

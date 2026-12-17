@@ -1,7 +1,7 @@
 // Run the installed engine against an existing project, away from the host's empty workspace.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { statSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import manifest from '../../plugin.json' with {type:'json'}
@@ -18,6 +18,8 @@ export function Checkout() {
     <button className="rounded bg-blue-500 px-4">Save</button>
   </form>
 }`)
+  mkdirSync(join(app,'src/features/history'),{recursive:true})
+  writeFileSync(join(app,'src/features/history/History.css'),'.history:focus { outline: none }')
   const records = join(app, '.design-loop')
   mkdirSync(records)
   const notes = {'PRODUCT.md':'# Existing product decisions\n', 'DESIGN.md':'# Existing design decisions\n'}
@@ -30,11 +32,23 @@ export function Checkout() {
   assert.ok(result.stats.components.reuseCandidates > 0, 'Expected a reuse candidate in Checkout')
   assert.ok(result.findings.some(f => f.rule && f.file === 'Checkout.tsx'), 'Missing Checkout finding')
   const report = result.saved.report
-  assert.match(report, /\.html$/i)
+  assert.equal(report,'.design-loop/reports/baseline.html')
+  assert.ok(new Set(result.top.map(f=>f.area)).size >= 2)
+  const expected = [
+    ...['PRODUCT','DESIGN','DOMAIN','ARCHITECTURE','NAVIGATION','WORKFLOWS'].map(name=>name+'.md'),
+    ...['application-graph','component-registry','route-registry','dependency-map'].map(name=>'intelligence/'+name+'.json'),
+    ...['tokens','components','patterns','inconsistencies'].map(name=>'design-system/'+name+'.json'),
+    ...['inventory','coverage','gaps'].map(name=>'storybook/'+name+'.json'),
+    'state.sqlite','reports/baseline.html'
+  ]
+  for (const path of expected) assert.ok(statSync(join(records,path)).size>0,path)
+  for (const folder of ['audits','reviews','decisions','knowledge','backlog'])
+    assert.ok(statSync(join(records,folder)).isDirectory(),folder)
+  assert.match(readFileSync(join(records,'state.sqlite')).subarray(0,15).toString(),/^SQLite format 3$/)
   assert.ok(!isAbsolute(report) && !report.split(/[\\/]/).includes('..'), 'Expected a project-relative report')
   assert.match(readFileSync(join(app, report), 'utf8'), /<html\b/i)
   for (const [file, text] of Object.entries(notes)) assert.equal(readFileSync(join(records, file), 'utf8'), text)
-  console.log('PASS · Installed init identified a custom control, wrote HTML and preserved existing project notes')
+  console.log('PASS · Installed init verified 24 product map paths, distinct areas, custom control and existing notes')
 } finally {
   rmSync(app, {recursive:true, force:true})
 }

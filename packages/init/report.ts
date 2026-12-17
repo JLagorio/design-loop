@@ -28,8 +28,8 @@ const headings = new Map([
 ])
 const textLength = 768
 
-// Render only text nodes from project data. No application paths become links,
-// attributes, class names, or script inputs. Keep the HTML useful without JS.
+// Keep paths and labels in escaped text nodes. Only internal numeric IDs enter
+// attributes. Scripts read plain text and never interpret it as instructions.
 function text(value: string | number) {
   const raw = String(value)
   const clipped = raw.length <= textLength ? raw : raw.slice(0, textLength).replace(/[\ud800-\udbff]$/, '') + '…'
@@ -45,34 +45,80 @@ const controls = document.getElementById('controls')
 if (controls) {
   const buttons = Array.from(controls.querySelectorAll('[aria-pressed]'))
   const input = controls.querySelector('input')
-  const confidence = controls.querySelector('select')
+  const confidence = controls.querySelector('#confidence')
+  const scope = controls.querySelector('#application')
+  const nextStep = document.getElementById('action')
+  const initialStep = nextStep.textContent
+  const pager = document.getElementById('pager')
+  const previous = document.getElementById('previous')
+  const next = document.getElementById('next')
+  const size = ${maxRows}
   const rows = Array.from(document.querySelectorAll('#findings article'), el => ({
-    el, area: el.querySelector('.area').textContent, confidence: el.querySelector('.confidence').textContent,
-    terms: el.textContent.toLowerCase()
+    el, category: el.querySelector('.area').textContent, confidence: el.querySelector('.confidence').textContent,
+    area: el.querySelector('.surface')?.dataset.scope, terms: el.textContent.toLowerCase()
   }))
   let active = buttons[0]
-  function apply() {
+  let offset = 0
+  function apply(start = 0) {
+    offset = start
     const search = input.value.trim().toLowerCase()
-    const area = active === buttons[0] ? '' : active.firstChild.textContent
-    for (const button of buttons) button.setAttribute('aria-pressed', String(active === button))
-    let visible = 0
+    const area = scope?.value || ''
+    const category = active === buttons[0] ? '' : active.firstChild.textContent
+    const totals = new Map()
+    let inScope = 0, matched = 0, first
     for (const row of rows) {
-      row.el.hidden = Boolean((area && row.area !== area) ||
-        (confidence.value && confidence.value !== row.confidence) || !row.terms.includes(search))
-      if (!row.el.hidden) visible++
+      const included = !area || row.area === area
+      if (included) {
+        totals.set(row.category, (totals.get(row.category) || 0) + 1)
+        inScope++
+      }
+      const match = included && (!category || row.category === category) &&
+        (!confidence.value || row.confidence === confidence.value) && row.terms.includes(search)
+      const visible = match && matched >= offset && matched < offset + size
+      if (row.el.hidden === visible) row.el.hidden = !visible
+      if (match) matched++
+      if (visible && !first) first = row.el
     }
-    document.getElementById('result').textContent = visible + ' of ' + rows.length + ' shown'
-    document.getElementById('empty').hidden = visible !== 0
+    for (const button of buttons) {
+      button.setAttribute('aria-pressed', String(active === button))
+      const count = button === buttons[0] ? inScope : totals.get(button.firstChild.textContent) || 0
+      button.querySelector('span').textContent = ' ' + count
+    }
+    const range = matched > size ? (offset + 1) + '–' + Math.min(offset + size, matched) + ' of ' + matched : matched + ' of ' + inScope
+    document.getElementById('result').textContent = range + ' shown'
+    document.getElementById('empty').hidden = matched !== 0
+    pager.hidden = matched <= size
+    previous.disabled = offset === 0
+    next.disabled = offset + size >= matched
+    if (!area && !category && !search && !confidence.value && !offset) nextStep.textContent = initialStep
+    else nextStep.textContent = first
+      ? first.querySelector('.location').textContent + ' · ' + first.querySelector('.advice').textContent
+      : 'Inspect the scope limits and broaden the filters before drawing conclusions.'
+  }
+  function reset() {
+    active = buttons[0]
+    if (scope) scope.selectedIndex = 0
+    input.value = confidence.value = ''
+  }
+  function focusResults() {
+    document.getElementById('priority').focus()
   }
   for (const button of buttons) button.addEventListener('click', () => { active = button; apply() })
-  input.addEventListener('input', apply)
-  confidence.addEventListener('change', apply)
-  document.getElementById('reset').addEventListener('click', () => {
-    active = buttons[0]
-    input.value = confidence.value = ''
-    apply()
-    input.focus()
-  })
+  input.addEventListener('input', () => apply())
+  confidence.addEventListener('change', () => apply())
+  scope?.addEventListener('change', () => apply())
+  for (const button of document.querySelectorAll('.jump-area')) {
+    button.hidden = false
+    button.addEventListener('click', () => {
+      reset()
+      scope.value = button.dataset.scope
+      apply()
+      focusResults()
+    })
+  }
+  document.getElementById('reset').addEventListener('click', () => { reset(); apply(); input.focus() })
+  previous.addEventListener('click', () => { apply(offset - size); focusResults() })
+  next.addEventListener('click', () => { apply(offset + size); focusResults() })
   controls.hidden = false
   apply()
 }
@@ -112,6 +158,30 @@ header{padding:17px 0;border-bottom:1px solid var(--line)}
 .metrics div+div{border-left:1px solid var(--line)}
 .metrics dd{font-size:29px;line-height:1.2;font-weight:650;letter-spacing:-.04em;margin-bottom:4px}
 .metrics div:first-child dd{color:var(--accent)}
+.coverage{margin:18px 0 0;font-size:14px;color:#3c4a65}
+.coverage p{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px}
+.coverage p+p{margin-top:5px}
+.partial{padding:14px 18px;border-radius:10px;background:#fff3db;color:#683d09;border:1px solid #efd6a1}
+.partial summary{color:#704009}
+.coverage ul{margin:7px 0 0}
+.coverage details p{margin-top:7px}
+.coverage+dl{margin-top:16px;margin-bottom:22px}
+.spread{margin-bottom:24px}
+.spread h2{display:inline}
+.spread h2 span{font-size:14px;color:var(--muted);margin-left:4px}
+.spread ul{list-style:none;padding:0}
+.spread>ul{margin-top:12px;border-top:1px solid var(--line)}
+.spread li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(66px,auto);
+  align-items:center;gap:6px 16px;padding:9px 0;font-size:14px;border-bottom:1px solid var(--line);margin:0}
+.spread code{color:#27375c;font-weight:620}
+.spread small{display:block}
+.spread button{color:var(--accent);padding:6px 12px}
+.spread p{font-size:13px;color:#384765}
+.spread p strong{display:inline-block;min-width:85px;margin-right:6px}
+.surface{color:var(--muted)}
+#priority{scroll-margin-top:16px}
+#pager{display:flex;gap:8px;align-items:center}
+#pager button:disabled{opacity:.55;cursor:default}
 .layout{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(288px,1fr);gap:clamp(24px,3.4vw,44px)}
 aside{font-size:14px}
 aside section{padding:20px 0;border-top:1px solid var(--line)}
@@ -136,6 +206,7 @@ button:hover,.areas button:hover{background:#e9ecf8}
 .filters{gap:8px;margin-bottom:14px}
 .filters input{flex:1 1 180px}
 .filters select{max-width:100%}
+#application{max-width:min(100%,190px);text-overflow:ellipsis}
 .filters button{color:#2c344c}
 .filters #result{margin-left:4px}
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
@@ -171,13 +242,17 @@ footer code{font-size:12px}
   .metrics dd{font-size:23px}.metrics dt{font-size:12px}.metrics div:nth-child(4){border:0}
   article{padding:16px}
   .filters input{flex-basis:100%}
+  #application{max-width:100%;width:100%}
+  .spread li{grid-template-columns:minmax(0,1fr) auto}
+  .spread li p{grid-column:1/-1}
+  .spread button{grid-column:2;grid-row:1}
   .areas button{padding:7px 8px}
   button,select,input{min-height:44px}
   .filters #result{margin-left:auto}
 }
 @media print{
   body{padding:0;background:white}
-  #controls,#empty,.jump{display:none!important}
+  #controls,#empty,.jump,.jump-area{display:none!important}
   .layout,aside,article[hidden]{display:block!important}
   article,.next,aside section{break-inside:avoid}
   details::details-content{content-visibility:visible}
@@ -197,26 +272,87 @@ function list(label: string, values: string[], cap = 50) {
     ${values.length > cap ? '<p class="note">Showing the first ' + cap + ' entries.</p>' : ''}</details>`
 }
 
-function finding(item: Baseline['findings'][number], index: number) {
-  const tone = item.severity === 'error' ? 'error' : item.severity === 'warning' ? 'warning' : ''
+function issueName(item: Baseline['findings'][number]) {
   const key = item.rule.split('.').pop()!
-  const name = headings.get(key) ?? key.replaceAll('-', ' ')
+  return title(headings.get(key) ?? key.replaceAll('-', ' '))
+}
+
+function bytes(value: number) {
+  if (value < 1024) return text(value) + ' B'
+  if (value < 1024 * 1024) return (value / 1024).toFixed(1) + ' KiB'
+  return (value / (1024 * 1024)).toFixed(1) + ' MiB'
+}
+
+function qty(value: number, singular: string) {
+  return text(value) + ' ' + singular + (value === 1 ? '' : 's')
+}
+
+function coverage(data: Baseline) {
+  const c = data.coverageDetail
+  if (!c) return ''
+  const partial = !c.enumerationComplete || c.skippedFiles > 0 || !c.scannedFiles
+  const title = !c.scannedFiles ? 'No sources analyzed' : partial ? 'Partial source coverage' : 'Source coverage'
+  const gaps = c.areas.filter(area => area.skippedFiles > 0)
+    .sort((a,b) => b.skippedFiles - a.skippedFiles || b.skippedBytes - a.skippedBytes)
+  const detail = gaps.map(a => a.area + ' · ' + a.scannedFiles + ' of ' + a.eligibleFiles + ' scanned · ' + a.skippedFiles + ' skipped')
+  const excluded = Object.entries(c.excluded).filter(([, n]) => n > 0).map(([key,n]) => n + ' ' + key)
+  return `<section aria-label="Source coverage" class="coverage${partial ? ' partial' : ''}">
+    <p><strong>${title}</strong><span>${text(c.scannedFiles)} of ${c.enumerationComplete ? '' : 'at least '}${text(c.eligibleFiles)} eligible ${c.eligibleFiles === 1 ? 'file' : 'files'} scanned</span>
+      <span>${bytes(c.scannedBytes)} read</span>${c.skippedFiles ? '<span>' + text(c.skippedFiles) + ' skipped</span>' : ''}</p>
+    ${!c.enumerationComplete ? '<p>Discovery stopped early. The total number of eligible files is unknown.</p>' : ''}
+    ${partial ? '<p>Zero reuse or override findings cannot rule out issues in unscanned code.</p>' : ''}
+    ${detail.length ? '<p>Largest gaps ' + detail.slice(0, 3).map((value) => '<code>' + text(value) + '</code>').join('') + '</p>' : ''}
+    <details><summary>Scan budgets and exclusions</summary>
+      <p>Scan limits of ${text(c.maxFiles)} files and ${bytes(c.maxBytes)} per run.</p>
+      ${excluded.length ? '<p>Excluded entries · ' + text(excluded.join(' · ')) + '. Skipped directories count once.</p>' : ''}
+      ${list('Areas with skipped files', detail)}
+      ${list('Examples of skipped files', c.skippedSamples.map(({file,reason}) => file + ' · ' + reason), 20)}
+    </details>
+  </section>`
+}
+
+function areaOverview(data: Baseline, indices: Map<string,number>) {
+  if (!data.areas?.length) return ''
+  // Follow the order of the diverse lead findings and retain zero-finding areas.
+  const areas = new Map(data.areas.map(a => [a.id,a]))
+  const ordered = [...indices.keys()].flatMap(id => areas.get(id) ?? [])
+  const cards = ordered.slice(0, 50).map(a => {
+    const signal = a.leading[0]
+    const id = indices.get(a.id)!
+    return `<li><div><code id="area-${id}">${text(a.id)}</code>
+      <small>${qty(a.files,'file')} · ${qty(a.components,'component')} · ${qty(a.routes,'route')}</small></div>
+      <p><strong>${qty(a.findings,'finding')}</strong>${signal ? issueName(signal) : 'Check the scope before drawing conclusions.'}</p>
+      ${a.findings ? '<button hidden class="jump-area" id="filter-' + id + '" aria-labelledby="filter-' + id + ' area-' + id + '" data-scope="' + id + '">Filter</button>' : ''}
+    </li>`
+  })
+  return `<section class="spread" aria-labelledby="spread">
+    <h2 id="spread">Application areas <span>${ordered.length}</span></h2>
+    <p>${ordered.filter(a => a.reviewFiles.length).length} of ${ordered.length} areas included in the proposed review sample.</p>
+    <ul>${cards.slice(0,3).join('')}</ul>
+    ${cards.length > 3 ? '<details><summary>Show more areas (' + (cards.length - 3) + ')</summary><ul>' + cards.slice(3).join('') + '</ul></details>' : ''}
+    ${ordered.length > cards.length ? '<p class="note">Showing 50 areas. Use the area filter to explore every area with retained findings.</p>' : ''}
+  </section>`
+}
+
+function finding(item: Baseline['findings'][number], index: number, scope?: number) {
+  const tone = item.severity === 'error' ? 'error' : item.severity === 'warning' ? 'warning' : ''
   const related = (item.related ?? []).map(locations)
-  return `<article>
+  return `<article${index >= maxRows ? ' hidden' : ''}>
     <div class="tags"><span class="num">#${index + 1}</span><span class="area">${title(item.category)}</span>
       <span class="tag ${tone}">${title(item.severity)}</span>
-      <span><span class="confidence">${title(item.confidence)}</span> confidence</span></div>
-    <h3>${title(name)}</h3>
+      <span><span class="confidence">${title(item.confidence)}</span> confidence</span>
+      ${scope && item.area ? '<code class="surface" data-scope="' + scope + '">' + text(item.area) + '</code>' : ''}</div>
+    <h3>${issueName(item)}</h3>
     <p>${text(item.message)}</p>
-    <p class="action"><strong>Try next</strong> ${text(item.action)}</p>
+    <p class="action"><strong>Try next</strong> <span class="advice">${text(item.action)}</span></p>
     <p class="location"><code>${text(locations(item))}</code></p>
     <small>${text(item.rule)}</small>
     ${related.length === 1 ? '<p>Related <code>' + text(related[0]) + '</code></p>' : list('Related locations', related, 12)}
   </article>`
 }
 
-function worklist(data: Baseline) {
-  const rows = data.findings.slice(0, maxRows)
+function worklist(data: Baseline, indices: Map<string,number>) {
+  const rows = data.findings
   if (!rows.length) return '<div id="findings"><p class="empty">No static findings in the analyzed files. Check coverage limits and inspect the rendered UI before drawing conclusions.</p></div>'
   const areas = ['all', 'components', 'styles', 'architecture', 'design', 'discovery']
   const chips = areas.map((area, i) => {
@@ -224,24 +360,35 @@ function worklist(data: Baseline) {
     if (!count && area === 'discovery') return ''
     return `<button aria-pressed="${i === 0}">${title(area)}<span> ${count}</span></button>`
   })
-  return `${rows.length < data.findings.length ? '<p class="note">Showing and filtering the first ' + maxRows + ' of ' + data.findings.length + ' findings. See the JSON baseline for the full list.</p>' : ''}
+  const flagged = new Set(rows.map(row => row.area))
+  const options = [...indices].filter(([id]) => flagged.has(id))
+    .map(([id, n]) => '<option value="' + n + '">' + text(id) + '</option>')
+  return `${rows.length > maxRows ? '<noscript><p class="note">Showing the first ' + maxRows + ' of ' + rows.length + ' findings. See the JSON baseline for the full list.</p></noscript>' : ''}
     <div id="controls" hidden>
-      <div class="areas" role="group" aria-label="Filter by area">${chips.join('')}</div>
+      <div class="areas" role="group" aria-label="Filter by category">${chips.join('')}</div>
       <div class="filters">
         <input type="search" aria-label="Search findings" placeholder="Search files, rules or evidence" autocomplete="off">
-        <select aria-label="Confidence"><option value="">Any confidence</option><option>High</option><option>Medium</option><option>Low</option></select>
+        ${options.length ? '<select id="application" aria-label="Application area"><option value="">All areas</option>' + options.join('') + '</select>' : ''}
+        <select aria-label="Confidence" id="confidence"><option value="">Any confidence</option><option>High</option><option>Medium</option><option>Low</option></select>
         <button id="reset">Reset</button>
         <span role="status" id="result"></span>
+        <span id="pager" hidden><button id="previous">Previous</button><button id="next">Next</button></span>
       </div>
     </div>
     <div id="findings">
       <p id="empty" class="empty" hidden>No matches. Reset the filters or try another search.</p>
-      ${rows.map(finding).join('')}
+      ${rows.map((row,i) => finding(row,i,row.area ? indices.get(row.area) : undefined)).join('')}
     </div>`
 }
 
 export function renderBaseline(data: Baseline): string {
   const { counts, stats: { components, styles, architecture, profile }, storybook } = data
+  const ids = new Set(data.areas?.map(a => a.id))
+  const indices = new Map<string,number>()
+  for (const row of data.findings) {
+    if (row.area && ids.has(row.area) && !indices.has(row.area)) indices.set(row.area, indices.size + 1)
+  }
+  for (const id of ids) if (!indices.has(id)) indices.set(id, indices.size + 1)
   const policy = `default-src 'none'; base-uri 'none'; form-action 'none'; script-src ${hash(script)}; style-src ${hash(css)}`
   return `<!doctype html>
 <html lang="en"><head>
@@ -258,14 +405,16 @@ export function renderBaseline(data: Baseline): string {
 <main>
   <div class="top"><h1>Frontend baseline</h1><span class="state">Independent review pending</span></div>
   <p class="lede">Static signals from this checkout. Confirm each issue in context and check the rendered interface before changing shared components or styles.</p>
+  ${coverage(data)}
   ${inventory([['Findings', counts.findings], ['Files', counts.files], ['Components', counts.components], ['Stories', counts.stories], ['Tokens', counts.tokens]], true)}
+  ${areaOverview(data,indices)}
   <div class="layout">
     <section aria-labelledby="priority">
-      <h2 id="priority">Findings by priority</h2>
-      ${worklist(data)}
+      <h2 id="priority" tabindex="-1">Findings by priority</h2>
+      ${worklist(data,indices)}
     </section>
     <aside id="scope" aria-label="Scope and next steps">
-      <section class="next"><h2>Next step</h2><p>${text(data.next)}</p></section>
+      <section class="next"><h2>Next step</h2><p id="action">${text(data.next)}</p></section>
       <section>
         <h2>Analysis stages</h2>
         <ol class="steps">${data.stages.map(step => `<li><details><summary>${text(step.name)}</summary>${text(step.detail)}</details><span>${title(step.state)}</span></li>`).join('')}</ol>

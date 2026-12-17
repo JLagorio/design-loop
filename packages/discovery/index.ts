@@ -1,3 +1,4 @@
+import { boundedFindings } from './findings.js'
 import { posix } from 'node:path'
 import { parse as parseCss } from 'postcss'
 import { isHtmlShell, scan } from './source.js'
@@ -51,12 +52,12 @@ interface Symbols {
   renders: Set<string>
 }
 
-export function analyze(root: string, opts: {maxFiles?: number} = {}): Graph {
+export function analyze(root: string, opts: {maxFiles?: number, maxBytes?: number} = {}): Graph {
   const {files, limits: skipped, sourceDigest} = scan(root, opts)
   const limits = new Set(skipped)
   const nodes = new Map<string, GraphNode>()
   const edges = new Map<string, Edge>()
-  const findings: Finding[] = []
+  const findings = boundedFindings<Finding>(budget.findings,limits,'Finding budget reached')
   const symbols = new Map<string, Symbols>()
   const tokens = new Map<string, Set<string>>()
   const tokenUses = new Map<string, Set<string>>()
@@ -80,8 +81,7 @@ export function analyze(root: string, opts: {maxFiles?: number} = {}): Graph {
     return id
   }
   function warn(file: string, line: number, rule: string, message: string) {
-    if (findings.length >= budget.findings) { limits.add('Finding budget reached'); return }
-    findings.push({rule, severity:'warning', file, line, message})
+    findings.add({rule, severity:'warning', file, line, message})
   }
   function depend(file: string, dep: Dependency, table?: Symbols) {
     if (!/^\.\.?\//.test(dep.source)) {
@@ -238,7 +238,7 @@ export function analyze(root: string, opts: {maxFiles?: number} = {}): Graph {
     sourceDigest,
     nodes:[...nodes.values()].sort((a, b) => compare(a.id, b.id)),
     edges:[...edges.values()].sort((a, b) => compare(a.from, b.from) || compare(a.to, b.to) || compare(a.kind, b.kind)),
-    findings:findings.sort((a, b) => compare(a.file, b.file) || a.line - b.line || compare(a.rule, b.rule)),
+    findings:findings.finish().sort((a, b) => compare(a.file, b.file) || a.line - b.line || compare(a.rule, b.rule)),
     limits:[...limits].sort(),
   }
 }
