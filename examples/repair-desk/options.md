@@ -14,7 +14,7 @@ S2 backs up to the populated roster and retains the earlier search. S3 explains 
 
 ## C
 
-**Capacity board.** Start with technician columns showing specialty, free time and an unassigned lane. A Nikon search isolates R-1042. Select the ticket and choose Maya's column using its placement button. Review both names and confirm to move the card. On narrow displays, show one column at a time with a pinned ticket summary.
+**Capacity board.** Start with technician columns showing specialty, free time and an unassigned lane. A Nikon search shows R-1042 and R-1044. Select rush ticket R-1042 and choose Maya's column using its placement button. Review both names and confirm to move the card. On narrow displays, show one column at a time with a pinned ticket summary.
 
 S2 leaves the proposed destination highlighted. S3 explains the disabled destinations for Theo and Luis and reports zero destinations for R-1046. S4 moves the selected card back and restores the prior search. Comparing capacity is convenient, but finding a column and maintaining orientation add work.
 

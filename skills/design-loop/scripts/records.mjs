@@ -1,0 +1,208 @@
+// Read-only evidence and recall helper. The host writes ordinary project files.
+// This checks local consistency, not the identity or honesty of participants.
+import {createHash} from 'node:crypto'
+import {lstatSync, readFileSync, readdirSync, realpathSync} from 'node:fs'
+import {join} from 'node:path'
+import {pathToFileURL} from 'node:url'
+
+const base = '.design-loop'
+const actions = {options: 'choose', design: 'approve', lesson: 'adopt', transfer: 'share'}
+const kinds = new Set([...Object.keys(actions), 'init', 'audit', 'fix', 'prototype', 'build', 'storybook', 'verify', 'refresh'])
+const needs = {prototype: 'options', design: 'prototype', build: 'design'}
+const fail = message => { throw new Error(message) }
+const expect = (test, message) => { if (!test) fail(message) }
+const filled = s => typeof s === 'string' && !!s.trim() && !/^(todo|tbd|unknown|placeholder)$/i.test(s.trim())
+const clean = s => s.trim().toLowerCase()
+const slug = s => {
+  expect(typeof s === 'string' && /^[a-z][a-z0-9-]{0,79}$/.test(s), 'Invalid record ID')
+  return s
+}
+const array = a => Array.isArray(a) && a.length > 0
+const hash = bytes => createHash('sha256').update(bytes).digest('hex')
+const date = s => filled(s) && /^\d{4}-\d\d-\d\dT/.test(s) && Number.isFinite(Date.parse(s))
+const fields = (o, list) => {
+  for (const k of list) expect(filled(o?.[k]), 'Missing ' + k)
+}
+const validIdList = a => Array.isArray(a) && a.every(slug) && new Set(a).size === a.length
+
+export class Records {
+  constructor(root) {
+    this.root = realpathSync(root)
+    expect(lstatSync(this.root).isDirectory(), 'Choose a project directory')
+  }
+
+  path(relative) {
+    expect(filled(relative) && !/[\\:\x00-\x1f]/.test(relative), 'Invalid relative path')
+    let p = this.root
+    for (const part of relative.split('/')) {
+      expect(part && !['.', '..', '.git'].includes(part), 'Use a project-relative file')
+      expect(!/^(?:\.env(?:\..*)?|\.npmrc|\.netrc|credentials(?:\..*)?|id_rsa|.*\.(?:key|p12|pem))$/i.test(part),
+        'Remove private configuration from evidence')
+      p = join(p, part)
+      expect(!lstatSync(p).isSymbolicLink(), 'Symlink in evidence path')
+    }
+    return p
+  }
+
+  read(relative) {
+    const p = this.path(relative)
+    const meta = lstatSync(p)
+    expect(meta.isFile() && meta.size > 0 && meta.size <= 64 * 1024 * 1024, 'Expected nonempty evidence up to 64 MiB')
+    return readFileSync(p)
+  }
+
+  json(relative) {
+    const raw = this.read(relative)
+    let value
+    try { value = JSON.parse(raw.toString('utf8')) } catch { fail('Malformed JSON record') }
+    expect(value && typeof value === 'object' && !Array.isArray(value), 'Expected a JSON record')
+    return value
+  }
+
+  ids(dir) {
+    try {
+      return readdirSync(this.path(base + '/' + dir)).filter(f => f.endsWith('.json')).map(f => f.slice(0,-5)).sort()
+    } catch (error) {
+      if (error.code === 'ENOENT') return []
+      throw error
+    }
+  }
+
+  snapshot(files) {
+    expect(array(files) && files.length === new Set(files).size && files.every(filled), 'Supply unique files')
+    const paths = [...files].sort()
+    return {files: paths, digest: hash(JSON.stringify(paths.map(file => [file, hash(this.read(file))])))}
+  }
+
+  match(snapshot, label) {
+    expect(snapshot?.digest && this.snapshot(snapshot.files).digest === snapshot.digest, label + ' changed. Recheck the exact revision.')
+  }
+
+  // A decision is valid only if its own review and every prerequisite still pass.
+  review(id, chain = []) {
+    slug(id)
+    expect(!chain.includes(id) && chain.length < 20, 'Review dependency cycle or excessive depth')
+    const r = this.json(base + '/reviews/' + id + '.json')
+    fields(r, ['kind','author','reviewer','method','verdict'])
+    expect(r.id === id && kinds.has(r.kind) && date(r.at), 'Invalid review identity, kind or time')
+    slug(r.task)
+    expect(clean(r.author) !== clean(r.reviewer), 'An author cannot verify their own work')
+    expect(r.verdict === 'pass', 'Review is pending, failed or blocked')
+    this.match(r.subject, 'Reviewed material')
+    this.match(r.evidence, 'Reviewer evidence')
+    expect(!r.evidence.files.some(p => r.subject.files.includes(p)), 'Use independent evidence')
+    expect(r.subject.files.some(file => !/^\.design-loop\/(?:reviews|decisions)\//.test(file)),
+      'Bind the work itself, in addition to prior records')
+    expect(array(r.checks), 'Missing checks')
+    for (const c of r.checks) {
+      fields(c, ['case','expected','observed','evidence'])
+      expect(c.result === 'pass' && r.evidence.files.includes(c.evidence), 'Unverified check or unbound evidence')
+    }
+    const deps = r.dependsOn ?? []
+    expect(validIdList(deps), 'Invalid review references')
+    const prior = deps.map(dep => {
+      const ref = this.gate(dep, [...chain, id])
+      expect(Date.parse(r.at) >= Date.parse(ref.at), 'Recheck a newer dependency')
+      const parents = [base + '/reviews/' + dep + '.json']
+      if (actions[ref.kind]) {
+        const path = base + '/decisions/' + dep + '.json'
+        expect(Date.parse(r.at) >= Date.parse(this.json(path).at), 'Owner decision postdates dependent review')
+        parents.push(path)
+      }
+      expect(parents.every(f => r.subject.files.includes(f)), 'Bind prerequisite review and decision to subject')
+      return ref
+    })
+    const scoped = prior.filter(d => d.task === r.task)
+    if (needs[r.kind]) expect(scoped.some(d => d.kind === needs[r.kind]), 'Missing ' + needs[r.kind] + ' review for task')
+    if (r.kind === 'verify') expect(scoped.some(d => ['build','storybook','fix'].includes(d.kind)),
+      'Verification requires the reviewed implementation')
+    if (r.kind === 'lesson') expect(prior.some(d => ['verify','audit','init','refresh','prototype'].includes(d.kind)),
+      'A lesson needs an independently checked source')
+    if (r.kind === 'lesson') this.lessonFields(r)
+    return r
+  }
+
+  gate(id, chain = []) {
+    const r = this.review(id, chain)
+    if (!actions[r.kind]) return r
+    const d = this.json(base + '/decisions/' + id + '.json')
+    fields(d, ['by','reason'])
+    expect(d.id === id && d.action === actions[r.kind] && d.subject === r.subject.digest && d.review === hash(this.read(base + '/reviews/' + id + '.json')) &&
+      date(d.at) && Date.parse(d.at) >= Date.parse(r.at), 'Missing or outdated owner decision')
+    if (d.action === 'choose') expect(['A','B','C','D'].includes(d.option), 'Choice requires A–D')
+    if (r.kind === 'lesson') {
+      const retired = new Set(this.ids('retired'))
+      expect(!retired.has(id), 'Lesson is retired')
+      for (const old of this.lessonFields(r).supersedes ?? [])
+        expect(retired.has(old), 'Archive the superseded lesson first')
+    }
+    return r
+  }
+
+  lessonFields(r) {
+    const id = r.id
+    const path = base + '/knowledge/' + slug(id) + '.json'
+    const entry = this.json(path)
+    expect(r.kind === 'lesson' && r.subject.files.includes(path), 'Lesson is not bound to this review')
+    fields(entry, ['trigger','scope','exception','test','revisit'])
+    expect(entry.id === id && array(entry.steps) && entry.steps.every(filled) &&
+      array(entry.tags) && entry.tags.every(filled), 'Invalid lesson')
+    expect(validIdList(entry.supersedes ?? []) && !(entry.supersedes ?? []).includes(id), 'Invalid supersession')
+    return entry
+  }
+
+  recall(words = []) {
+    const usable = [], excluded = []
+    for (const id of this.ids('knowledge')) {
+      try {
+        usable.push(this.lessonFields(this.gate(id)))
+      } catch (error) {
+        excluded.push({id, reason: error.code === 'ENOENT' ? 'Missing review, decision or file' : error.message})
+      }
+    }
+    const matches = []
+    for (const entry of usable) {
+      const terms = [entry.scope, entry.trigger, ...entry.tags].join(' ').toLowerCase()
+      const score = words.filter(w => terms.includes(clean(w))).length
+      if (!words.length || score) {
+        const {id, scope, trigger, steps, exception, test, revisit, tags} = entry
+        matches.push({score, id, scope, trigger, steps, exception, test, revisit, tags})
+      }
+    }
+    matches.sort((a,b) => b.score - a.score || a.id.localeCompare(b.id))
+    return {matches: matches.slice(0,5), excluded, more: Math.max(0, matches.length - 5)}
+  }
+
+  status() {
+    const reviews = this.ids('reviews').map(id => {
+      try {
+        const r = this.gate(id)
+        return {id, kind:r.kind, state:'current'}
+      } catch (error) {
+        return {id, state:'paused', reason:error.code === 'ENOENT' ? 'Missing decision, review or file' : error.message}
+      }
+    })
+    return {reviews, recall:this.recall()}
+  }
+}
+
+function main(args) {
+  const [op, ...rest] = args
+  const i = rest.indexOf('--root')
+  const root = i < 0 ? process.cwd() : rest.splice(i,2)[1]
+  expect(filled(root), 'Supply --root DIR')
+  const records = new Records(root)
+  if (op === 'snapshot') return records.snapshot(rest)
+  if (op === 'recall') return records.recall(rest)
+  if (op === 'status') return records.status()
+  if (['check','gate'].includes(op) && rest.length === 1) {
+    const r = op === 'gate' ? records.gate(rest[0]) : records.review(rest[0])
+    return {id:r.id, kind:r.kind, digest:r.subject.digest, review:hash(records.read(base + '/reviews/' + r.id + '.json')), current:true}
+  }
+  fail('Use snapshot FILE..., check ID, gate ID, status or recall [TERM...] [--root DIR]')
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try { console.log(JSON.stringify(main(process.argv.slice(2)), null, 2)) }
+  catch(error) { console.error(error.code || error.message); process.exitCode = 1 }
+}

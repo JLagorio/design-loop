@@ -1,68 +1,53 @@
-# Working with Design Loop
+# Operating Design Loop
 
-## Set up per application
+## Install once per client profile
 
-Install from a separate source checkout. The destination can be a blank directory, an existing repository or a single app in a monorepo. Start the agent and run the CLI from that destination. Two sibling apps can have different rules and hosts.
+The native package lives at the repository root. Choose the client you use. A clean install should leave the target app unchanged. For private environments, use a Git source approved by your organization. If direct private-repository authentication is unavailable, obtain an approved checkout and point the native manager at its absolute path. Keep that checkout separate from product code. Replace the example path below. Run only the commands for your host.
 
-| Path in the host | Ownership |
+| Host | Install from a trusted local checkout |
 | --- | --- |
-| `.design-loop/context.md` | The product owner and dl-setup record people, vocabulary, product map, constraints and evidence. |
-| `.design-loop/design/system.md` | The design owner and dl-system record interaction and visual decisions, including proposed changes. |
-| `.design-loop/features/<id>/` | Each feature has nine Markdown documents, a state record and an artifacts directory. |
-| `.design-loop/kit/`, `.design-loop/loop.py`, `.design-loop/install.json` | Managed copies of the portable logic, instructions, templates and file manifest. |
-| `.claude/skills/dl-*/`, `.agents/skills/dl-*/` | Selected project skill adapters for Claude Code and Codex respectively. Manual mode skips these copies. |
-| `.design-loop/board.html` | Generated local snapshot. Refresh with the board command. |
+| Codex | `codex plugin marketplace add /path/to/design-loop` then `codex plugin add design-loop@design-loop` |
+| Claude Code | `claude plugin install design-loop --marketplace /path/to/design-loop` |
+| Gemini CLI | `gemini extensions install /path/to/design-loop` |
+| Antigravity CLI | `agy plugin install /path/to/design-loop` |
 
-The installer does not modify existing application instructions, dependencies or code. It refuses conflicts with destination files. For independent work projects, take only the approved toolkit source into each environment and initialize the app there. Never export an already configured app as a starter kit. Review where these local files will be backed up or committed before adding work material.
+For Codex, adding a marketplace and selecting the plugin are distinct actions. For Claude versions without the combined form, add the source using `claude plugin marketplace add /path/to/design-loop`, then install `claude plugin install design-loop@design-loop`. Use the client's skill picker in a new session and verify the installed source if another plugin uses the same name.
 
-An agent can fill the setup documents with dl-setup and dl-system. To do it manually, open the two Markdown files in a text editor, follow the comment prompts under each heading and record genuine unknowns. Refer to an existing component library if present. A greenfield system can start with one primary layout and explicitly proposed values. Run the following from the host root after setup.
+Use [Codex plugin documentation](https://developers.openai.com/plugins/build/plugins), [Claude Code installation](https://code.claude.com/docs/en/plugins/install), [Gemini CLI extensions](https://geminicli.com/docs/extensions/) or [Antigravity plugins](https://antigravity.google/docs/plugins/). Check whether your Google account uses [Gemini CLI or Antigravity](https://github.com/google-gemini/gemini-cli). The plugin does not change which providers, tools or permissions your account has.
 
-```sh
-python3 .design-loop/loop.py check
-python3 .design-loop/loop.py new edit-order --goal "Correct an order without losing the filtered list"
-python3 .design-loop/loop.py status edit-order
-```
+## Start with a task
 
-## Run and revisit decisions
+Use the native skill syntax from the [quick start](../README.md). The rest of each request is natural language.
 
-Use status to see the current skill, document and command. Do not remove template headings. Use S1 for success, S2 for an interruption and S3 for an adverse condition. Mention each ID explicitly in the brief, map, prototype, critique, design, build and verification notes. Carry any extra cases through all relevant steps.
+1. **First contact.** Ask for an audit if you only need findings. Ask to initialize if you want a durable project record. The agent reads project instructions and scopes its work to one product. In a monorepo name the app or package. It should inspect relevant paths, mark assumptions and ask only about consequential gaps.
+2. **Explore.** Start with a frequent action where an interruption costs work. Compare four structures using the same synthetic data. Ask what the reviewer found. Give a specific choice in chat, for example “Choose B with A’s persistent filter because I need to check two records side by side.”
+3. **Test.** Try the prototype, including cancellation and an adverse condition. Review the high-fidelity reference and any behavior that remains simulated. Approve the exact design in chat or give a correction. A choice of layout alone does not authorize implementation.
+4. **Build.** Ask for the approved slice. Verify the integrated outcome independently. For a simple, specified fix, start directly at the relevant check. Do not bypass contested structure or consequential decisions by calling the task a fix.
+5. **Retain.** When a correction is reusable, compare it to the former behavior. Require an independent test and a counterexample before adoption. Approve useful procedures in chat. In a later session, ask which lesson affected the next plan and what would make it obsolete.
 
-1. Write the brief, then record it with `python3 .design-loop/loop.py advance edit-order`. Repeat for the map and four options. To bind a comparison page to the direction decision, add `--evidence options.html` when advancing options.
-2. At **choose**, review the directions. Run the exact command printed by status with your chosen A–D, name and reason. For a hybrid, pick the base option and specify what to borrow and what wins if behavior conflicts. If none works, reopen options.
-3. Save a runnable prototype under `.design-loop/features/edit-order/artifacts/`. Exercise the scripts. Record it with `advance edit-order --evidence prototype.html` after the executable path. Use `--evidence` again for each additional critical file. Include dependencies or package a self-contained reference.
-4. Have a separate reviewer or fresh agent attempt the task. Record observed evidence. Advance critique with `--result pass` only after required checks pass. If the problem is in the prototype, reopen prototype, keep the failed trial and rerun it.
-5. Specify the tested flow in detail, attach the high-fidelity reference via `--evidence` and stop at **approve**. Review the reference, exceptions and acceptance checks. Run the printed command with the current revision, name and reason. A declined design goes back to design.
-6. Build the smallest complete slice in the real application. Map tests to scenarios, record the revision and advance build. Capture actual test output in the feature's artifacts directory. Verify needs both `--result pass` and evidence. A failed implementation goes back to build.
-7. Record what should become a local convention and why. Advance learn. Apply approved system improvements separately. Run `python3 .design-loop/loop.py check edit-order --complete` to verify that all steps were recorded.
+The work runs during agent sessions. There is no background watcher. The host reads the instructions and invokes optional bundled helpers directly. You do not run a second workflow CLI. If independent agents are unavailable, the plugin should prepare a reproducible packet for another reviewer and show review as pending. The author cannot certify their own result.
 
-For instance, if cancellation loses an active filter after implementation, keep reproduction evidence in verify.md and reopen the prior build.
+## Where things live
 
-```sh
-python3 .design-loop/loop.py reopen edit-order build --why "Cancel clears the active filter in S2"
-python3 .design-loop/loop.py status edit-order
-```
+| Under the product's `.design-loop/` | Purpose |
+| --- | --- |
+| `PRODUCT.md` and `DESIGN.md` | Compact current facts, source links, constraints and unknowns. Existing canonical docs can stay where they are. |
+| `DOMAIN.md`, `USERS.md`, `ARCHITECTURE.md`, `NAVIGATION.md`, `INTERACTIONS.md` | Optional topic notes added only when useful. |
+| `features/<id>/` | Working notes, task scenarios, prototype or reference files and artifacts. |
+| `reviews/`, `decisions/` | Evidence, review identity and explicit owner decisions bound to the reviewed material. |
+| `knowledge/`, `retired/` | Reusable candidates and withdrawal markers. Only accepted, current lessons are eligible for recall. |
+| `BOARD.md` | Optional on-demand snapshot. Ask for board in chat for a read-only overview. |
 
-Reopening preserves the existing working files and moves superseded records into the history in state.json. Update affected files deliberately. Use version control or versioned filenames to retain the actual old bytes. Never manually advance state.json. If the approval itself was wrong, reopen approve. If the selected structure changed, return to options or choose.
+Scope is product-local. Decide what belongs in your host repository under its data policy. Artifacts may contain work details. Avoid checking private captures, credentials, personal data or build output into Git. If an approved review file is missing elsewhere, its dependent state should show as unverified. When using worktrees, keep one writer per feature and reconcile shared-document changes intentionally.
 
-## Know what the checks cover
+The [records protocol](../skills/design-loop/references/verification.md) detects changes to bound inputs. It cannot detect omissions, authenticate participants or establish the quality of a review. Manual records remain readable but are not machine-validated. Use authenticated project review processes when proof of identity is required.
 
-The CLI checks required document sections, basic scenario labels, ordered steps, named decisions tied to the displayed revision, attachments and explicit pass declarations. It hashes recorded documents and attached files. The active brief depends on context.md. The active design depends on system.md. Changing either shared document can affect several in-flight tasks. Completed records retain their historical context and system digests when shared rules evolve. Editing an old feature document or attachment still marks that record stale.
+## Storybook from zero or from drift
 
-Only files actually attached to a step are checked as evidence. Attach all relevant files. Application source changes are outside this digest, so record the tested revision and rerun tests for later builds. The CLI cannot judge whether alternatives are genuinely different or whether evidence supports the conclusion. Owner commands record an attestation. For enforced access control, use the host team's authenticated review process. Keep a single writer per feature and review shared changes before merging branches.
+Start with `storybook audit`. If the gallery is absent, decide which app owns the relevant components and which renderer the project supports. Ask for `storybook build` with an outcome, such as making interrupted submission and retry testable. The agent should use the real component, supply isolated fixtures, build locally, inspect actual story IDs and ask a separate reviewer to reproduce the output. Compare against actual app behavior, including state outside the mock. See [the protocol](../skills/design-loop/references/storybook.md) and [runnable example](../examples/storybook/README.md).
 
-## Move between design and code
+## Update or remove
 
-Use dl-handoff for an optional exchange. Prepare a local [brief](../kit/templates/handoff.md) with the selected structure, synthetic states, target viewports and the question under test. Inspect any material before sharing it through an approved channel. The toolkit never transmits it. Inspect the return, compare each transition and record differences before adoption. If no external tool is suitable, do the entire review with a local HTML prototype or a native playground.
+Upgrade the native plugin through its host manager, then reopen the project. A local marketplace may need refreshing before its package is updated. A fresh install from the new checkout is an alternative. Project records live separately. Never replace one product's context with another project's starter files. For a trusted v0.1 installation, leave the old records in place and invoke the new namespaced skill. Its [continuity guide](../skills/design-loop/references/continuity.md) includes checks for v0.1 evidence. Existing records are read in place. The old CLI and project adapters are no longer installed by the new package.
 
-Use existing Storybook stories or another component gallery to exercise key states if available. Use the application's actual test harness. For web projects, Playwright can replay the same task with the same data and viewport. For native projects, pair native automation with matched captures. A static image cannot establish that recovery works.
-
-## Upgrade or adapt
-
-Put product exceptions in context.md, system.md and feature decisions. For changes that should follow every project, modify the clean source toolkit on a reviewed branch and test it with both demos. From the source checkout, preview and apply an upgrade.
-
-```sh
-python3 loop.py upgrade ../my-app --dry-run
-python3 loop.py upgrade ../my-app
-```
-
-The installer checks its recorded file hashes before replacing managed copies. If a managed file has local edits, compare it with the approved source and preserve the intentional edits before reconciling. Upgrades keep the chosen adapters, app context, system and feature records. They do not rewrite earlier feature documents, remove obsolete files or migrate incompatible schemas. Use a clean branch and review the diff. If you need to remove the toolkit, first retain required feature history, then review the managed paths in install.json and remove only toolkit-owned files under your project's change process.
+The [original toolkit snapshot](https://github.com/JLagorio/design-loop/tree/989abd5744ec74befd96b3b173f6188da72f0bcb) remains available for historical workflows. The two HTML examples here keep their original flat context and system files as synthetic reference material.

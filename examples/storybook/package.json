@@ -1,0 +1,23 @@
+{
+  "name": "design-loop-repair-stories",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "storybook dev --host 127.0.0.1 -p 6006 --disable-telemetry",
+    "build": "storybook build --disable-telemetry",
+    "check": "npm run build && node check.mjs",
+    "visual:record": "npm run build && node visual.mjs record",
+    "visual:compare": "npm run build && node visual.mjs compare"
+  },
+  "devDependencies": {
+    "@storybook/html-vite": "11.0.7",
+    "axe-core": "4.14.1",
+    "playwright": "1.66.0",
+    "pngjs": "7.0.0",
+    "storybook": "11.0.7",
+    "vite": "8.4.4"
+  }
+}

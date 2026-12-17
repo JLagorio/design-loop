@@ -1,0 +1,12 @@
+{
+  "name": "design-loop",
+  "owner": { "name": "Design Loop" },
+  "metadata": { "description": "A private collection of reusable product design and review tools." },
+  "plugins": [
+    {
+      "name": "design-loop",
+      "source": "./",
+      "description": "Design and review product workflows with project-specific context, reusable patterns and explicit owner decisions."
+    }
+  ]
+}

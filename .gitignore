@@ -4,3 +4,7 @@ __pycache__/
 .DS_Store
 /test-output/
 /.design-loop/
+node_modules/
+storybook-static/
+.cache/
+*.log
