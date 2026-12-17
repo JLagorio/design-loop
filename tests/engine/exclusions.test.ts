@@ -105,3 +105,22 @@ test('counts pruned paths once, caps samples, and never follows nested checkout 
   assert.equal(policy.skip('tmp-0',false),false)
   assert.deepEqual(policy.summary(),{ignored:10,nested:1,samples:Array.from({length:8},(_,i)=>'tmp-'+i)})
 })
+
+test('ignore files in earlier packages do not exhaust the ignore budget for later packages',t=>{
+  const {root,put,read}=project(t)
+  for (let i=0;i<10;i++) {
+    const dir='lib'+i+'/'
+    put(dir+'.gitignore', ('# comment\n'.repeat(6300))+'skip/\n')
+    put(dir+'src/App.tsx','export const App=()=> <article/>')
+    put(dir+'package.json','{}')
+    put(dir+'skip/App.tsx','throw Error()')
+    put(dir+'skip/package.json','{}')
+  }
+  const sources=scan(root)
+  assert.equal(sources.files.size,10)
+  assert.equal(sources.files.has('lib9/src/App.tsx'),true)
+  assert.deepEqual(sources.limits,[])
+  const result=read()
+  assert.equal(result.manifests.length,10)
+  assert.deepEqual(result.limits,[])
+})

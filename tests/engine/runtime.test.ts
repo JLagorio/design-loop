@@ -19,15 +19,21 @@ function project(t:TestContext) {
   return {root,file,write,run}
 }
 
-test('versioned TOML limits and thresholds are enforced without interpreting arbitrary settings', t => {
+test('versioned TOML batch settings and thresholds are enforced without interpreting arbitrary settings', t => {
   const {root,file,write} = project(t)
-  assert.equal(policy(root).maxFiles,6000)
+  assert.equal(policy(root).maxFiles,256)
+  assert.equal(policy(root).maxBytes,8*1024*1024)
   mkdirSync(file('.design-loop'))
   const config = (body:string) => write('.design-loop/config.toml',body)
   config(readFileSync('examples/config.toml','utf8'))
   assert.deepEqual(policy(root).browser,{widths:[375,768,1280],axe:true,timeoutMs:15000})
+  assert.equal(policy(root).maxFiles,256)
+  assert.equal(policy(root).maxBytes,8*1024*1024)
+  config('version=1\n[analysis]\nmaxFiles=10001\nmaxBytes=268435457')
+  assert.equal(policy(root).maxFiles,10001)
+  assert.equal(policy(root).maxBytes,268435457)
   for (const body of ['version=2','analysis=2022-01-01','gate=2023-01-03','browser=2021-04-01','run="project"','[browser]\nwidths=[400,400]',
-    '[analysis]\nmaxFiles=0','[analysis]\nmaxBytes=268435457','[gate]\nfailOn="ignore"','[browser]\nwidths=[13.2]']) {
+    '[analysis]\nmaxFiles=0','[analysis]\nmaxBytes=0','[analysis]\nmaxBytes=9007199254740992','[gate]\nfailOn="ignore"','[browser]\nwidths=[13.2]']) {
     config('version=1\n'+body)
     assert.throws(()=>policy(root),/config.toml/)
   }
@@ -39,7 +45,15 @@ test('versioned TOML limits and thresholds are enforced without interpreting arb
   write('Card.tsx','const Broken = <')
   assert.equal(scanProduct(root).gate.ok,false)
   write('Card.tsx','export const Card = () => <article/>')
-  config('version=1\n[analysis]\nmaxFiles=1')
+  const {coverageDetail:initial,...before}=scanProduct(root)
+  assert.equal(initial.batches?.length,1)
+  assert.equal(before.gate.ok,true)
+  config('version=1\n[analysis]\nmaxFiles=1\nmaxBytes=4\n[gate]\nfailOn="error"')
+  const {coverageDetail:batched,...after}=scanProduct(root)
+  assert.equal(batched.batches?.length,2)
+  assert.equal(batched.skippedFiles,0)
+  assert.deepEqual(after,before)
+  config('version=1\n[analysis]\nmaxFiles=1\n[gate]\nfailOn="warning"')
   assert.equal(scanProduct(root).gate.ok,false)
 })
 

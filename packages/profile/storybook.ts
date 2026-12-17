@@ -17,7 +17,6 @@ export function readIndex(file:string, data:Buffer|undefined, digest:string) {
     const index:unknown = JSON.parse(data.toString('utf8'))
     if (!object(index) || (index.v !== 4 && index.v !== 5) || !object(index.entries)) return invalid
     const entries = Object.keys(index.entries)
-    if (entries.length > 20000) return invalid
     const result = {...invalid, valid:true, ids:[] as string[], imports:[] as string[]}
     const base = posix.dirname(posix.dirname(file))
     for (const id of entries.sort()) {

@@ -1,5 +1,6 @@
 import { lstatSync, readFileSync, realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { defaults } from '../discovery/source.js'
 import { Ajv } from 'ajv'
 import { parse } from 'smol-toml'
 import schema from '../../schemas/config.schema.json' with { type: 'json' }
@@ -43,7 +44,7 @@ export function policy(root: string) {
     }
   }
   return {
-    version:1, maxFiles:config.analysis?.maxFiles ?? 6000, maxBytes:config.analysis?.maxBytes ?? 64 * 1024 * 1024, failOn:config.gate?.failOn ?? 'warning',
+    version:1, maxFiles:config.analysis?.maxFiles ?? defaults.maxFiles, maxBytes:config.analysis?.maxBytes ?? defaults.maxBytes, failOn:config.gate?.failOn ?? 'warning',
     browser:{widths:[375,1280], timeoutMs:15000, axe:false, ...config.browser}
   }
 }

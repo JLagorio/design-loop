@@ -101,7 +101,7 @@ test('flag access to multiple foreign feature internals, allow composition and p
   assert.equal(result.findings[0].file, 'widgets/Cart.tsx')
 })
 
-test('a deep cycle completes with bounded evidence and malformed sources report a limit', () => {
+test('a deep cycle includes the complete trace and malformed sources report a limit', () => {
   const n = 3000
   const files = new Map<string,string>([['bad.ts','const broken = {']])
   const edges = []
@@ -112,8 +112,8 @@ test('a deep cycle completes with bounded evidence and malformed sources report 
   }
   const result = analyzeArchitecture(files, {nodes:[],edges})
   assert.equal(result.stats.cycles, 1)
-  assert.ok(result.cycles[0].length <= 12)
-  assert.match(result.limits.join(' '), /truncat/i)
+  assert.equal(result.cycles[0].length, n)
+  assert.doesNotMatch(result.limits.join(' '), /truncat/i)
   assert.match(result.limits.join(' '), /syntax/i)
 })
 
@@ -130,4 +130,32 @@ test('shared storage access includes wrapped default components and excludes exa
   assert.equal(result.findings[0].line, 2)
   assert.equal(result.findings[0].file, 'shared/Picker.tsx')
   assert.doesNotMatch(JSON.stringify(result), /private-key/)
+})
+
+test('aliases participate in dependency cycles and shared UI boundary checks', t => {
+  const result = audit(t, {
+    'tsconfig.json': JSON.stringify({ compilerOptions: { paths: { '@/*': ['src/*'] } } }),
+    'src/ui/Card.tsx': "import {name} from '@/features/shop/cart'; export const Card=()=> <button>{name}</button>",
+    'src/features/shop/cart.ts': "import '@/ui/Card'; export const name='Cart'",
+  })
+  assert.equal(result.stats.dependencies, 2)
+  assert.equal(result.stats.cycles, 1)
+  assert.equal(result.stats.boundaryCrossings, 1)
+  assert.equal(result.findings.find(f => f.rule === 'architecture.shared-import')?.related?.[0].file, 'src/features/shop/cart.ts')
+})
+
+test('each distinct cycle gets its own trace beyond the former group limit', () => {
+  const files = new Map<string,string>()
+  const edges = []
+  for (let i=0; i<510; i++) {
+    const a = 'a'+i+'.ts', b = 'b'+i+'.ts'
+    files.set(a, "import './"+b+"'")
+    files.set(b, "import './"+a+"'")
+    edges.push({from:a,to:b,kind:'imports'}, {from:b,to:a,kind:'imports'})
+  }
+  const result = analyzeArchitecture(files, {nodes:[],edges})
+  assert.equal(result.stats.cycles, 510)
+  assert.equal(result.cycles.length, 510)
+  assert.equal(result.findings.length, 510)
+  assert.deepEqual(result.limits, [])
 })

@@ -30,11 +30,13 @@ Ask the client to “use Design Loop to scan this product, explain the limits of
 
 | Tool | Arguments | Answer |
 | --- | --- | --- |
-| `scan` | `{}` | Source digest, counts, gate outcome and analysis limits |
-| `impact` | `{"target":"src/Panel.tsx"}` | Up to 100 reverse dependencies for a project-relative file or graph node ID, plus the remaining count |
-| `design` | `{}` | Statistics, token count and up to 50 findings with rule, severity, file and line |
+| `scan` | `{}` | Source digest, counts, gate outcome and up to 20 analysis limits |
+| `impact` | `{"target":"src/Panel.tsx"}` | Up to 100 reverse dependencies for a project-relative file or graph node ID, the remaining count, up to 20 findings and 20 limits |
+| `design` | `{}` | Statistics, token and finding totals, up to 50 findings with rule, severity, file and line, and up to 20 limits |
 | `recall` | `{"terms":["empty","state"]}` or `{}` | Matching lesson IDs and scores, excluded count and remaining count |
-| `status` | `{}` | Review count and up to 100 review IDs, kinds and states |
+| `status` | `{}` | Review count, up to 100 review summaries and up to 100 dispatch summaries |
+
+The counts above limit response size. Source analysis continues through all eligible files in [batches](runtime.md#optional-settings) of 256 files or 8 MiB by default. An oversized file gets its own batch. A response with 50 findings can represent a much larger `total`. For a complete backlog, per-file coverage, [workflow traces](workflow-traces.md) and [finding history](recurrence.md), use [init](init.md) in the installed skill and inspect the generated files locally.
 
 A successful call returns JSON in a text content block. These tools cannot initialize a project, save a lesson, start Storybook, run a shell command or approve work. Continue in the installed skill for those workflows. Static findings alone cannot demonstrate rendered behavior or independent verification.
 

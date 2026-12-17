@@ -1,9 +1,9 @@
-import { boundedFindings } from '../discovery/findings.js'
+import { detached, fingerprint } from '../design/fingerprint.js'
 import { example } from '../discovery/examples.js'
 import type { Node, ObjectExpression } from '@babel/types'
 import { cssBlocks, type Block, type Site, type Style } from '../design/collect.js'
 import { color, effective } from '../design/color.js'
-import type { Graph } from '../discovery/index.js'
+import { resolveFile, type Graph } from '../discovery/index.js'
 import { parseSource, walk } from '../discovery/source.js'
 
 export type StyleFinding = Site & {
@@ -16,7 +16,7 @@ export type StyleFinding = Site & {
 }
 
 const shared = /(?:^|\/)(?:ui|ui-kit|components|shared|design-system|primitives)(?:\/|$)/i
-const scope = (file: string) => /^(?:apps|packages)\/[^/]+\//.exec(file)?.[0] ?? ''
+const scope = (file: string) => /^(?:apps|packages|clients|libs)\/[^/]+\//.exec(file)?.[0] ?? ''
 const uiLibrary = /^(?:@mui\/material|@chakra-ui\/react|@mantine\/core|@radix-ui\/[^/]+|antd)(?:\/|$)/
 const vendor = /^\.(?:Mui[A-Z]\w*-root|ant-[a-z-]+|chakra-[a-z-]+|mantine-[A-Z]\w*-root)$/
 const visual = /^(?:color|background(?:-color)?|border(?:-[\w-]+)?|(?:padding|margin)(?:-[\w-]+)?|(?:row-|column-)?gap|font(?:-size|-weight|-family)?|letter-spacing|line-height|box-shadow)$/
@@ -74,25 +74,24 @@ function arbitrary(value: string) {
 // selectors, property values, class names, import strings or parser diagnostics.
 function site({file, line}: Site): Site { return {file, line} }
 
-export function analyzeStyles(files: Map<string,string>, graph: Pick<Graph,'nodes'|'edges'>) {
+export function analyzeStyles(files: Map<string,string>, graph: Pick<Graph,'nodes'|'edges'|'resolution'>) {
   const stats = {cssFiles:0, jsxFiles:0, inlineObjects:0, repeatedInlineGroups:0,
     importantDeclarations:0, overrideCandidates:0, arbitraryUtilities:0, oneOffClusters:0, ignoredExamples:0}
   const limits = new Set<string>()
-  const retained = boundedFindings<StyleFinding>(1000,limits,'Style finding budget reached')
-  const blocks: Block[] = []
-  const bases = new Map<string, {site: Site, styles: Map<string,Style>} | null>()
+  const findings:StyleFinding[] = []
+  const stylesheets:string[] = []
+  const bases = new Map<string, {site: Site, styles: Map<string,{value:string, important?:boolean}>} | null>()
   const consumers = new Map<string, Set<string>>()
   const tokens = new Set<string>()
   const counts = new Map<string, number>()
   const repeated = new Map<string, Site[]>()
   const utilities = new Map<string, Site[]>()
-  let declarations = 0
 
   function emit(at: Site, rule: string, confidence: StyleFinding['confidence'], message: string,
     action: string, related: Site[] = []) {
     const severity = rule === 'style.important' || rule === 'style.override' ? 'warning' : 'info'
-    retained.add({...site(at), rule, severity, confidence, message, action,
-      ...(related.length ? {related:related.slice(0, 3).map(site)} : {})})
+    findings.push({...site(at), rule, severity, confidence, message, action,
+      ...(related.length ? {related} : {})})
   }
 
   function remember(index: Map<string, Site[]>, key: string, location: Site) {
@@ -108,8 +107,6 @@ export function analyzeStyles(files: Map<string,string>, graph: Pick<Graph,'node
   }
 
   function collectCSS(block: Block) {
-    declarations += block.styles.length
-    if (declarations > 100000) { limits.add('Style declaration budget reached'); return }
     const prefix = scope(block.file)
     for (const style of block.styles) {
       if (style.prop.startsWith('--')) {
@@ -120,7 +117,6 @@ export function analyzeStyles(files: Map<string,string>, graph: Pick<Graph,'node
     if (!block.selector) return
     block.styles = block.styles.filter(s => visual.test(s.prop))
     if (!block.styles.length) return
-    blocks.push(block)
     for (const style of block.styles) {
       if (style.important) stats.importantDeclarations++
       const key = scaleKey(style)
@@ -129,24 +125,33 @@ export function analyzeStyles(files: Map<string,string>, graph: Pick<Graph,'node
     if (block.topLevel && /^\.[\w-]+$/.test(block.selector) && !block.file.endsWith('.module.css') &&
         (shared.test(block.file) || (consumers.get(block.file)?.size ?? 0) >= 2)) {
       // More than one plausible origin makes an override attribution unreliable.
-      const key = prefix + block.selector
-      bases.set(key, bases.has(key) ? null : {site:site(block), styles:effective(block)})
+      const key = fingerprint([prefix, block.selector])
+      if (bases.has(key)) bases.set(key, null)
+      else {
+        const styles = new Map<string,{value:string, important?:boolean}>()
+        for (const [name, style] of effective(block))
+          styles.set(detached(name), {value:fingerprint(canonical(style.value) ?? style.value), important:style.important})
+        bases.set(key, {site:site(block), styles})
+      }
     }
   }
 
   function inspectCSS(block: Block) {
-    const selector = block.selector!
+    const selector = block.selector
+    if (!selector) return
+    block.styles = block.styles.filter(s => visual.test(s.prop))
+    if (!block.styles.length) return
     const important = new Set(block.styles.filter(s => s.important).map(s => s.prop))
     // Restrict comparisons to straight class/ID selectors. Pseudos, selector
     // lists, CSS modules and nested rules need more cascade context.
     const target = block.topLevel && !block.file.endsWith('.module.css') &&
       /^[.#][\w.#> -]+$/.test(selector) && selector.match(/\.[\w-]+$/)?.[0]
     if (target && target !== selector) {
-      const base = bases.get(scope(block.file) + target)
+      const base = bases.get(fingerprint([scope(block.file), target]))
       const changed = base && base.site.file !== block.file && [...effective(block).values()].some(s => {
         const b = base.styles.get(s.prop)
         if (!b || (b.important && !s.important)) return false
-        return (canonical(b.value) ?? b.value) !== (canonical(s.value) ?? s.value)
+        return b.value !== fingerprint(canonical(s.value) ?? s.value)
       })
       if (changed || (vendor.test(target) && new Set(block.styles.map(s => s.prop)).size >= 2)) {
         stats.overrideCandidates++
@@ -163,7 +168,7 @@ export function analyzeStyles(files: Map<string,string>, graph: Pick<Graph,'node
         'Inspect the winning declarations. Check layer order and variant support before removing overrides.')
       return
     }
-    if (limits.has('Style declaration budget reached') || !block.topLevel) return
+    if (!block.topLevel) return
     const prefix = scope(block.file)
     const unique = new Set<string>()
     for (const style of block.styles) {
@@ -183,7 +188,8 @@ export function analyzeStyles(files: Map<string,string>, graph: Pick<Graph,'node
     const imported = new Set<string>()
     for (const node of tree.program.body) {
       if (node.type !== 'ImportDeclaration' || node.importKind === 'type') continue
-      if (!uiLibrary.test(node.source.value) && !shared.test(node.source.value)) continue
+      const target = resolveFile(files,file,node.source.value,graph.resolution)
+      if (!(target ? shared.test(target) : uiLibrary.test(node.source.value) || shared.test(node.source.value))) continue
       for (const spec of node.specifiers) {
         if (spec.type === 'ImportSpecifier' && spec.importKind === 'type') continue
         imported.add(spec.local.name)
@@ -223,37 +229,40 @@ export function analyzeStyles(files: Map<string,string>, graph: Pick<Graph,'node
             count + ' visual properties are set directly on an imported UI component.',
             'Compare the local treatment with supported variants, size props and theme defaults before extending the component.')
         }
-        remember(repeated, JSON.stringify([scope(file), name, [...props].sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0)]), at)
+        remember(repeated, fingerprint([scope(file), name, [...props].sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0)]), at)
       }
     })
   }
 
   for (const file of [...files.keys()].sort()) {
     if (example.test(file)) { stats.ignoredExamples++; continue }
+    if (!/\.(?:css|[mc]?[jt]sx|[mc]?js|scss|vue|svelte|html)$/i.test(file)) continue
     const source = files.get(file)!
     try {
       if (/\.css$/i.test(file)) {
         cssBlocks(file, source, collectCSS)
+        stylesheets.push(file)
         stats.cssFiles++
       } else if (/\.(?:[mc]?[jt]sx|[mc]?js)$/i.test(file) && source.includes('<')) inspectJSX(file, source)
       else if (/\.(?:scss|vue|svelte|html)$/i.test(file)) limits.add('Style reuse checks cover plain CSS and JSX only')
     } catch { limits.add('Some style sources could not be parsed') }
   }
-  for (const block of blocks) inspectCSS(block)
+  // The cascade and one-off counts must include later batches. Revisit each
+  // stylesheet after collection without holding every parsed block in memory.
+  for (const file of stylesheets) cssBlocks(file,files.get(file)!,inspectCSS)
   for (const sites of repeated.values()) {
     if (sites.length < 2) continue
     stats.repeatedInlineGroups++
     emit(sites[0], 'style.inline-repeat', 'high',
       'The same static inline styling appears on ' + sites.length + ' elements.',
-      'Compare the cited states. If they share intent, extract a reusable variant or class.', sites.slice(1,4))
+      'Compare the cited states. If they share intent, extract a reusable variant or class.', sites.slice(1))
   }
   for (const sites of utilities.values()) {
     if (sites.length < 3) continue
     emit(sites[0], 'style.arbitrary', 'high',
       'The same arbitrary utility appears on ' + sites.length + ' elements.',
-      'Check for an existing token or extend the shared utility scale if this value is intentional.', sites.slice(1,4))
+      'Check for an existing token or extend the shared utility scale if this value is intentional.', sites.slice(1))
   }
-  const findings = retained.finish()
   findings.sort((a,b) => a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || a.rule.localeCompare(b.rule))
   return {stats, findings, limits:[...limits].sort()}
 }

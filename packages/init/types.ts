@@ -1,3 +1,5 @@
+import type { WorkflowReport } from './traces.js'
+import type { RecurrenceReport } from './recurrence.js'
 import type { Area } from './breadth.js'
 import type { SourceCoverage } from '../discovery/source.js'
 
@@ -18,6 +20,8 @@ export type Baseline = {
   version: 1
   engine: string
   areas?: Area[]
+  workflow?: WorkflowReport
+  changes?: RecurrenceReport
   coverageDetail?: SourceCoverage
   digest: string
   sourceDigest: string

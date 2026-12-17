@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util'
 import pkg from '../../package.json' with {type:'json'}
 import { initialize, describe, initStatus, dispatchInit } from '../../packages/init/index.js'
+import { surveyStatus } from '../../packages/init/survey.js'
 import { serve } from '../mcp/index.js'
 import { dependencies, query, scanProduct, type Snapshot } from '../../packages/core/index.js'
 import { productRoot, policy } from '../../packages/core/config.js'
@@ -14,6 +15,7 @@ import { Records } from '../../skills/design-loop/scripts/records.mjs'
 const help = `Design Loop ${pkg.version}   ·   node engine.mjs COMMAND [--root DIR] [--json]
 
   init [--read-only]          Map the full application. Save notes, registries, coverage, backlog and an offline report.
+  survey                      Check product notes against current areas and source citations.
   audit                       Run the same analysis without writing.
   init-review --author ID --engineering ID --design ID    Prepare independent review packets.
   scan [--write]              Map sources, stories and design signals. Save a local snapshot on request.
@@ -33,7 +35,7 @@ const help = `Design Loop ${pkg.version}   ·   node engine.mjs COMMAND [--root 
 Paths other than --root are relative to the selected product. No install or project build is performed.`
 
 const flags:Record<string,string[]> = {
-  init:['read-only'], audit:[], 'init-review':['author','engineering','design'],
+  init:['read-only'], audit:[], survey:[], 'init-review':['author','engineering','design'],
   scan:['write'], check:[], design:[], impact:['target'], history:[], drift:[],
   browser:['build','ids','widths','timeout-ms','axe','capture','baseline','html'],
   review:['input','write'], learn:['input','write'], blind:['input','reveal'], status:[], recall:[], mcp:[]
@@ -67,6 +69,7 @@ function summary(data: Snapshot) {
   return [
     'Design Loop  ·  ' + c.files + ' sources  ·  ' + c.components + ' components  ·  ' +
       c.stories + ' stories  ·  ' + c.tokens + ' tokens  ·  ' + c.edges + ' edges',
+    'Source batches · ' + (data.coverageDetail?.batches?.length ?? 0),
     'Static check ' + (data.gate.ok ? 'passed' : 'blocked') + '  ·  ' + c.findings +
       ' findings  ·  threshold ' + data.gate.failOn,
     ...data.gate.reasons, ...data.limits.slice(0,10),
@@ -87,7 +90,9 @@ async function run() {
   switch(op) {
     case 'init':
     case 'audit': {
-      const data = await initialize(root,op === 'audit' || v['read-only'])
+      const data = await initialize(root,op === 'audit' || v['read-only'],v.json ? undefined : (batch,count)=>{
+        if (batch.index===1 || batch.index%10===0) console.error('Indexed '+count+' files through batch '+batch.index+'. Analysis continues.')
+      })
       return output(data,describe(data))
     }
     case 'init-review': {
@@ -108,7 +113,11 @@ async function run() {
     }
     case 'design': return output(auditDesign(root,policy(root)))
     case 'impact': return output(dependencies(root,v.target ?? rest[0]))
-    case 'status': return output({...new Records(root).status(),baseline:await initStatus(root)})
+    case 'survey': return output(await surveyStatus(root))
+    case 'status': {
+      const baseline = await initStatus(root)
+      return output({...new Records(root).status(),baseline,survey:await surveyStatus(root,baseline)})
+    }
     case 'recall': return output(new Records(root).recall(rest))
     case 'review': {
       const result = coordinate(root,{input:v.input,write:v.write})

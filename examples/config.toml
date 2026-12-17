@@ -2,8 +2,9 @@
 version = 1
 
 [analysis]
-maxFiles = 6000
-maxBytes = 67108864
+# Batch targets. Every eligible source is still processed.
+maxFiles = 256
+maxBytes = 8388608
 
 [gate]
 failOn = "warning"

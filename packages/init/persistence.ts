@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
-import { lstatSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, constants, fstatSync, lstatSync, mkdtempSync, openSync, readSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { history, lastBaseline, rememberBaseline, save } from '../store/index.js'
+import type { RecurrenceHistory } from './recurrence.js'
 import type { Snapshot } from '../core/index.js'
 import { checkViews,prepareViews } from './views.js'
 import { Records } from '../../skills/design-loop/scripts/records.mjs'
@@ -21,14 +22,30 @@ const checksum = (data:Contents) => {
 
 function readBundle(root:string, digest:string) {
   const records = new Records(root)
-  const data = {} as Contents
+  const hash = createHash('sha256')
+  const buffer = Buffer.allocUnsafe(256*1024)
   for (const key of keys) {
     const file = records.path(folder(digest) + '/' + parts[key])
     const meta = lstatSync(file)
-    if (!meta.isFile() || meta.nlink !== 1 || meta.size > 128 * 1024 * 1024) throw Error('Unsafe baseline entry')
-    data[key] = readFileSync(file,'utf8')
+    if (!meta.isFile() || meta.nlink !== 1) throw Error('Unsafe baseline entry')
+    const fd = openSync(file,constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
+    try {
+      const opened = fstatSync(fd)
+      if (!opened.isFile() || opened.nlink!==1 || opened.dev!==meta.dev || opened.ino!==meta.ino || opened.size!==meta.size)
+        throw Error('Changed baseline entry')
+      hash.update(key + ':' + opened.size + ':')
+      let offset = 0
+      while (offset < opened.size) {
+        const n = readSync(fd,buffer,0,Math.min(buffer.length,opened.size-offset),offset)
+        if (!n) throw Error('Incomplete baseline entry')
+        hash.update(buffer.subarray(0,n))
+        offset += n
+      }
+      const final = fstatSync(fd)
+      if (final.mtimeMs!==opened.mtimeMs || final.size!==opened.size || final.nlink!==1) throw Error('Changed baseline entry')
+    } finally {closeSync(fd)}
   }
-  return data
+  return hash.digest('hex')
 }
 
 function paths(digest:string) {
@@ -42,13 +59,16 @@ function visible(digest:string) {
     archive, directory:'.design-loop', report:'.design-loop/reports/baseline.html',
     graph:'.design-loop/intelligence/application-graph.json', profile:'.design-loop/audits/profile.json',
     baseline:'.design-loop/audits/baseline.json', coverage:'.design-loop/audits/coverage.json',
+    traces:'.design-loop/intelligence/workflow-traces.json', recurrence:'.design-loop/backlog/recurrence.json',
+    notes:'.design-loop/reports/current/PRODUCT.md',
     backlog:'.design-loop/backlog/findings.json', state:'.design-loop/state.sqlite', reviewPlan:archive.reviewPlan
   }
 }
 
-export async function persist(root:string, snapshot:Snapshot, digest:string, contents:Contents, views:Record<string,string>) {
+export async function persist(root:string, snapshot:Snapshot, digest:string, contents:Contents, views:Record<string,string>,
+  session:{dashboard:string,history:RecurrenceHistory,expected?:string}) {
   const publication = prepareViews(root,{
-    ...views,'reports/baseline.html':contents.report,'audits/baseline.json':contents.baseline,
+    ...views,'reports/baseline.html':session.dashboard,'audits/baseline.json':contents.baseline,
     'audits/profile.json':contents.profile,'backlog/findings.json':contents.backlog
   })
   await publication.preflight()
@@ -57,9 +77,10 @@ export async function persist(root:string, snapshot:Snapshot, digest:string, con
   const output = paths(digest)
   const target = join(root,output.directory)
   const prior = lstatSync(target,{throwIfNoEntry:false})
-  if (prior && (!prior.isDirectory() || checksum(readBundle(root,digest)) !== sum))
+  if (prior && (!prior.isDirectory() || readBundle(root,digest) !== sum))
     throw Error('Existing baseline differs. Preserve or move ' + output.directory + ' before retrying.')
-  const same = last && last.sourceDigest === snapshot.sourceDigest && last.engine === snapshot.engine &&
+  const same = last && last.resolutionDigest === snapshot.resolution?.digest &&
+    last.sourceDigest === snapshot.sourceDigest && last.engine === snapshot.engine &&
     JSON.stringify(last.gate) === JSON.stringify(snapshot.gate)
   const {run} = same ? last : await save(root,snapshot).catch(error=>{
     if (error.code==='EEXIST') throw Error('Graph report already exists outside this history. Restore the matching state.sqlite or preserve the previous cache and generated views outside .design-loop before retrying.')
@@ -74,7 +95,7 @@ export async function persist(root:string, snapshot:Snapshot, digest:string, con
   }
   let committed = false
   try {
-    await rememberBaseline(root,digest,sum,run,publication.publish)
+    await rememberBaseline(root,digest,sum,run,publication.publish,{history:session.history,expected:session.expected})
     committed = true
   } finally { publication.finish(committed) }
   const {files,updated,preserved} = publication
@@ -87,7 +108,7 @@ export async function baselineStatus(root:string, fingerprint:()=>string) {
   const {digest,checksum:sum,run} = latest
   const result = {...visible(digest),digest,run}
   try {
-    if (checksum(readBundle(root,digest)) !== sum) return {...result,state:'damaged'}
+    if (readBundle(root,digest) !== sum) return {...result,state:'damaged'}
     if (fingerprint() !== digest) return {...result,state:'stale'}
     if (!await checkViews(root)) return {...result,state:'damaged'}
   } catch { return {...result,state:'damaged'} }

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import type { Baseline } from './types.js'
 
 const maxRows = 300
+const staticRows = 2 * maxRows
 const headings = new Map([
   ['competing-control', 'Competing control implementations'],
   ['shared-control-bypass', 'Potential shared control bypass'],
@@ -30,11 +31,14 @@ const textLength = 768
 
 // Keep paths and labels in escaped text nodes. Only internal numeric IDs enter
 // attributes. Scripts read plain text and never interpret it as instructions.
-function text(value: string | number) {
+function plain(value: string | number) {
   const raw = String(value)
   const clipped = raw.length <= textLength ? raw : raw.slice(0, textLength).replace(/[\ud800-\udbff]$/, '') + '…'
   return clipped.replace(/[\x00-\x1f\x7f\u202A-\u202E\u2066-\u2069]/g, '�')
-    .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+}
+
+function text(value: string | number) {
+  return plain(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;').replaceAll("'", '&#39;')
 }
 
@@ -57,6 +61,56 @@ if (controls) {
     el, category: el.querySelector('.area').textContent, confidence: el.querySelector('.confidence').textContent,
     area: el.querySelector('.surface')?.dataset.scope, terms: el.textContent.toLowerCase()
   }))
+  const packed = document.getElementById('packed')
+  const findings = document.getElementById('findings')
+  const strings = []
+  // Build only the requested page of additional results. Render untrusted
+  // strings using textContent, never a project-supplied HTML fragment.
+  function materialize(row) {
+    const [category, confidence, severity, heading, message, action, file, rule, area, ...related] = row.parts.map(i => strings[i])
+    function add(parent, tag, value, css) {
+      const element = document.createElement(tag)
+      if (css) element.className = css
+      if (value) element.textContent = value
+      parent.append(element)
+      return element
+    }
+    const card = document.createElement('article')
+    const tags = add(card, 'div', '', 'tags')
+    add(tags, 'span', '#' + row.number, 'num')
+    add(tags, 'span', category, 'area')
+    add(tags, 'span', severity, severity === 'Warning' ? 'tag warning' : severity === 'Error' ? 'tag error' : 'tag')
+    const grade = add(tags, 'span')
+    add(grade, 'span', confidence, 'confidence')
+    grade.append(' confidence')
+    if (area) add(tags, 'code', area, 'surface')
+    add(card, 'h3', heading)
+    add(card, 'p', message)
+    const advice = add(card, 'p', '', 'action')
+    add(advice, 'strong', 'Try next')
+    add(advice, 'span', action, 'advice')
+    add(add(card, 'p', '', 'location'), 'code', file)
+    add(card, 'small', rule)
+    if (related.length === 1) add(add(card, 'p', 'Related '), 'code', related[0])
+    else if (related.length) {
+      const details = add(card, 'details')
+      add(details, 'summary', 'Related locations (' + related.length + ')')
+      const list = add(details, 'ul')
+      for (const location of related.slice(0,12)) add(add(list,'li'), 'code', location)
+      if (related.length > 12) add(details, 'p', 'Showing the first 12 entries.', 'note')
+    }
+    findings.append(card)
+    return card
+  }
+  if (packed) {
+    const data = JSON.parse(packed.textContent)
+    packed.remove()
+    for (const value of data.strings) strings.push(value)
+    for (const [area, ...parts] of data.rows) rows.push({
+      area: String(area), number: rows.length + 1, parts,
+      category: strings[parts[0]], confidence: strings[parts[1]]
+    })
+  }
   let active = buttons[0]
   let offset = 0
   function apply(start = 0) {
@@ -66,6 +120,7 @@ if (controls) {
     const category = active === buttons[0] ? '' : active.firstChild.textContent
     const totals = new Map()
     let inScope = 0, matched = 0, first
+    const terms = search && strings.map(value => value.toLowerCase().includes(search))
     for (const row of rows) {
       const included = !area || row.area === area
       if (included) {
@@ -73,9 +128,15 @@ if (controls) {
         inScope++
       }
       const match = included && (!category || row.category === category) &&
-        (!confidence.value || row.confidence === confidence.value) && row.terms.includes(search)
+        (!confidence.value || row.confidence === confidence.value) &&
+        (!search || (row.parts ? row.parts.some(i => terms[i]) || ('#' + row.number).includes(search) : row.terms.includes(search)))
       const visible = match && matched >= offset && matched < offset + size
-      if (row.el.hidden === visible) row.el.hidden = !visible
+      if (row.parts) {
+        if (visible) {
+          if (!row.el) row.el = materialize(row)
+          else findings.append(row.el)
+        } else if (row.el) { row.el.remove(); row.el = null }
+      } else if (row.el.hidden === visible) row.el.hidden = !visible
       if (match) matched++
       if (visible && !first) first = row.el
     }
@@ -166,6 +227,17 @@ header{padding:17px 0;border-bottom:1px solid var(--line)}
 .coverage ul{margin:7px 0 0}
 .coverage details p{margin-top:7px}
 .coverage+dl{margin-top:16px;margin-bottom:22px}
+.insights{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:14px;margin-bottom:23px;align-items:start}
+.insights section{background:white;border:1px solid var(--line);border-radius:13px;padding:15px 19px}
+.insights h2{font-size:16px}
+.insights p{color:#384765;font-size:13px;margin-top:5px}
+.insights summary{line-height:1.7}
+.insights small{display:block;margin-top:10px}
+.insights dl{display:grid;grid-template-columns:minmax(70px,auto) minmax(0,1fr);gap:8px 12px;margin-top:12px}
+.insights dd{font-size:13px}
+.insights ul{margin-top:6px}
+.insights .numbers{display:flex;gap:4px 15px;flex-wrap:wrap;margin:7px 0 0;font-size:13px;color:#384765}
+.numbers strong{color:var(--accent);font-size:15px;margin-right:3px}
 .spread{margin-bottom:24px}
 .spread h2{display:inline}
 .spread h2 span{font-size:14px;color:var(--muted);margin-left:4px}
@@ -180,6 +252,7 @@ header{padding:17px 0;border-bottom:1px solid var(--line)}
 .spread p strong{display:inline-block;min-width:85px;margin-right:6px}
 .surface{color:var(--muted)}
 #priority{scroll-margin-top:16px}
+.print-note{display:none}
 #pager{display:flex;gap:8px;align-items:center}
 #pager button:disabled{opacity:.55;cursor:default}
 .layout{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(288px,1fr);gap:clamp(24px,3.4vw,44px)}
@@ -237,6 +310,7 @@ footer code{font-size:12px}
 }
 @media(max-width:620px){
   .top{margin-top:24px}
+  .insights section{padding:13px 15px}
   aside{display:block}
   .metrics{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:18px;margin:18px 0 20px}
   .metrics dd{font-size:23px}.metrics dt{font-size:12px}.metrics div:nth-child(4){border:0}
@@ -254,12 +328,15 @@ footer code{font-size:12px}
   body{padding:0;background:white}
   #controls,#empty,.jump,.jump-area{display:none!important}
   .layout,aside,article[hidden]{display:block!important}
+  .paged article[hidden]{display:none!important}
+  .print-note{display:block;font-size:13px;margin-bottom:12px}
   article,.next,aside section{break-inside:avoid}
   details::details-content{content-visibility:visible}
 }
 `
 
-const title = (s: string) => text(s.charAt(0).toUpperCase() + s.slice(1))
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+const title = (s: string) => text(capitalize(s))
 const locations = (site: {file: string, line: number}) => site.file + ':' + site.line
 const inventory = (rows: Array<[string, number | string | undefined]>, metrics = false) =>
   (metrics ? '<dl class="metrics">' : '<dl>') +
@@ -272,9 +349,9 @@ function list(label: string, values: string[], cap = 50) {
     ${values.length > cap ? '<p class="note">Showing the first ' + cap + ' entries.</p>' : ''}</details>`
 }
 
-function issueName(item: Baseline['findings'][number]) {
+function issueHeading(item: Baseline['findings'][number]) {
   const key = item.rule.split('.').pop()!
-  return title(headings.get(key) ?? key.replaceAll('-', ' '))
+  return capitalize(headings.get(key) ?? key.replaceAll('-', ' '))
 }
 
 function bytes(value: number) {
@@ -295,19 +372,94 @@ function coverage(data: Baseline) {
   const gaps = c.areas.filter(area => area.skippedFiles > 0)
     .sort((a,b) => b.skippedFiles - a.skippedFiles || b.skippedBytes - a.skippedBytes)
   const detail = gaps.map(a => a.area + ' · ' + a.scannedFiles + ' of ' + a.eligibleFiles + ' scanned · ' + a.skippedFiles + ' skipped')
+  const batches = c.batches ?? []
+  const oversized = batches.filter(batch => batch.oversized).length
+  const batchCount = batches.length === 1 ? '1 batch' : text(batches.length) + ' batches'
   const excluded = Object.entries(c.excluded).filter(([, n]) => n > 0).map(([key,n]) => n + ' ' + key)
   return `<section aria-label="Source coverage" class="coverage${partial ? ' partial' : ''}">
     <p><strong>${title}</strong><span>${text(c.scannedFiles)} of ${c.enumerationComplete ? '' : 'at least '}${text(c.eligibleFiles)} eligible ${c.eligibleFiles === 1 ? 'file' : 'files'} scanned</span>
-      <span>${bytes(c.scannedBytes)} read</span>${c.skippedFiles ? '<span>' + text(c.skippedFiles) + ' skipped</span>' : ''}</p>
-    ${!c.enumerationComplete ? '<p>Discovery stopped early. The total number of eligible files is unknown.</p>' : ''}
+      <span>${bytes(c.scannedBytes)} read</span>${batches.length ? '<span>'+batchCount+'</span>' : ''}${c.skippedFiles ? '<span>' + text(c.skippedFiles) + ' skipped</span>' : ''}</p>
+    ${!c.enumerationComplete ? '<p>Discovery was incomplete. The total number of eligible files is unknown.</p>' : ''}
     ${partial ? '<p>Zero reuse or override findings cannot rule out issues in unscanned code.</p>' : ''}
     ${detail.length ? '<p>Largest gaps ' + detail.slice(0, 3).map((value) => '<code>' + text(value) + '</code>').join('') + '</p>' : ''}
-    <details><summary>Scan budgets and exclusions</summary>
-      <p>Scan limits of ${text(c.maxFiles)} files and ${bytes(c.maxBytes)} per run.</p>
+    <details><summary>Batch sizes and exclusions</summary>
+      <p>Batch targets · ${qty(c.maxFiles,'file')} or ${bytes(c.maxBytes)}. The scan continues through the remaining batches.</p>
+      ${oversized ? '<p>' + qty(oversized,'oversized file') + ' processed individually.</p>' : ''}
+      ${batches.length ? '<p>See <code>audits/coverage.json</code> for all batches and source totals.</p>' : ''}
+      ${batches.length ? '<ul>' + batches.slice(0,5).map((b,i)=>'<li>Batch '+(i+1)+' · '+qty(b.files,'file')+' · '+bytes(b.bytes)+(b.oversized?' · oversized':'')+'</li>').join('') + '</ul>' : ''}
       ${excluded.length ? '<p>Excluded entries · ' + text(excluded.join(' · ')) + '. Skipped directories count once.</p>' : ''}
+      ${list('Excluded path examples', c.exclusionSamples, 8)}
       ${list('Areas with skipped files', detail)}
       ${list('Examples of skipped files', c.skippedSamples.map(({file,reason}) => file + ' · ' + reason), 20)}
     </details>
+  </section>`
+}
+
+function numbers(rows: Array<[number,string]>) {
+  return '<div class="numbers">' + rows.map(([n,label])=>'<span><strong>'+text(n)+'</strong> '+text(label)+'</span>').join('')+'</div>'
+}
+
+function historySummary(data: Baseline) {
+  const changes = data.changes
+  if (!changes) return ''
+  const c = changes.counts
+  const compared = changes.mode === 'compared'
+  const heading = compared ? 'Since the previous scan' : 'Finding history'
+  const note = changes.mode === 'initial' ? 'This scan establishes the comparison point.' :
+    changes.mode === 'engine-changed' ? 'The engine changed. This scan starts a new comparison.' :
+    'A missing finding does not confirm a fix. Check the code and coverage.'
+  const examples = changes.items.filter(row=>row.state==='reappeared' || row.state==='unknown').slice(0,5)
+  return `<section aria-labelledby="history-heading">
+    <h2 id="history-heading">${heading}</h2>
+    ${compared ? numbers([[c.new,'new'],[c.persisting,'persisting'],[c.reappeared,'reappeared'],[c.noLongerObserved,'no longer observed'],[c.unknown,'unknown']]) : ''}
+    <p>${note}</p>
+    <details><summary>Comparison details</summary>
+      ${changes.previousDigest ? '<p>Previous baseline <code>'+text(changes.previousDigest.slice(0,16))+'</code></p>' : ''}
+      ${examples.length ? '<ul>'+examples.map(row=>'<li>'+title(row.state)+' · '+text(row.rule)+' · <code>'+text(locations(row))+'</code>'+(row.reason?' · '+text(row.reason):'')+'</li>').join('')+'</ul>' : ''}
+      <small>All observations · <code>backlog/recurrence.json</code></small>
+    </details>
+  </section>`
+}
+
+function workflowSummary(data: Baseline) {
+  const workflow = data.workflow
+  if (!workflow) return ''
+  const {stats,traces} = workflow
+  // Prefer a useful chain of static evidence to an arbitrary first module.
+  let example:typeof traces[number]|undefined
+  let score = -1
+  for (const entry of traces) {
+    const weight = [entry.events.length,entry.routes.length,entry.components.some(c=>c.shared),
+      entry.writes.length || entry.nativeCalls.length,entry.tests.length].filter(Boolean).length
+    if (weight > score) { score = weight; example = entry }
+    if (score===5) break
+  }
+  const shared = example?.components.find(c=>c.shared)
+  const write = example?.writes[0]
+  const native = !write && example?.nativeCalls[0]
+  const event = write?.event ?? (native ? native.event : example?.events[0])
+  const test = example?.tests.find(t=>t.target===write?.file) ?? example?.tests[0]
+  const site = (label:string, value:{file:string,line:number}) =>
+    (label ? text(label)+' · ' : '')+'<code>'+text(locations(value))+'</code>'
+  return `<section aria-labelledby="workflow-heading">
+    <h2 id="workflow-heading">Workflow traces</h2>
+    ${example ? numbers([[stats.traces,stats.traces===1?'trace':'traces'],[stats.withSharedComponents,'with shared UI'],[stats.withWrites,'with writes'],[stats.withTests,'with test links'],[stats.withGaps,'with gaps']]) :
+        '<p>No supported screen or route candidates were identified.</p>'}
+    ${workflow.nativeCalls.length ? '<p>'+workflow.nativeCalls.length+' native call sites · '+workflow.nativeCalls.filter(c=>c.targets?.length===1).length+' with one matching Rust declaration. Runtime behavior is unverified.</p>' : ''}
+    ${example ? `<details><summary>Inspect ${text(example.screens[0] || example.routes[0] || example.file)}</summary>
+      <dl>
+        <dt>Screen</dt><dd>${site(example.routes[0] ?? '',example)}</dd>
+        <dt>Event</dt><dd>${event ? site(event.name,event) : 'No event linked'}</dd>
+        <dt>Shared UI</dt><dd>${shared ? site(shared.name,shared) : 'No shared component linked'}</dd>
+        ${native ? '<dt>Native call</dt><dd>'+site(native.command,native)+(native.targets?.length===1 ? ' → '+site('Declaration',native.targets[0]) : '')+'</dd>' :
+          '<dt>Write</dt><dd>'+(write ? site(write.kind,write) : 'No data change linked')+'</dd>'}
+        <dt>Test</dt><dd>${test ? site(test.match==='route-visit' ? 'route visit' : test.relation+' import',test) : 'No test linked'}</dd>
+      </dl>
+      ${example.gaps.length ? '<ul>'+example.gaps.slice(0,5).map(gap=>'<li>'+text(gap)+'</li>').join('')+'</ul>' : ''}
+      <p>Static associations only. Exercise the workflow and check that a test asserts its outcome.</p>
+      <small>All traces · <code>intelligence/workflow-traces.json</code></small>
+    </details>` : ''}
+    ${workflow.limits.length ? '<p>'+text(workflow.limits[0])+'</p>' : ''}
   </section>`
 }
 
@@ -321,7 +473,7 @@ function areaOverview(data: Baseline, indices: Map<string,number>) {
     const id = indices.get(a.id)!
     return `<li><div><code id="area-${id}">${text(a.id)}</code>
       <small>${qty(a.files,'file')} · ${qty(a.components,'component')} · ${qty(a.routes,'route')}</small></div>
-      <p><strong>${qty(a.findings,'finding')}</strong>${signal ? issueName(signal) : 'Check the scope before drawing conclusions.'}</p>
+      <p><strong>${qty(a.findings,'finding')}</strong>${signal ? text(issueHeading(signal)) : 'Check the scope before drawing conclusions.'}</p>
       ${a.findings ? '<button hidden class="jump-area" id="filter-' + id + '" aria-labelledby="filter-' + id + ' area-' + id + '" data-scope="' + id + '">Filter</button>' : ''}
     </li>`
   })
@@ -342,7 +494,7 @@ function finding(item: Baseline['findings'][number], index: number, scope?: numb
       <span class="tag ${tone}">${title(item.severity)}</span>
       <span><span class="confidence">${title(item.confidence)}</span> confidence</span>
       ${scope && item.area ? '<code class="surface" data-scope="' + scope + '">' + text(item.area) + '</code>' : ''}</div>
-    <h3>${issueName(item)}</h3>
+    <h3>${text(issueHeading(item))}</h3>
     <p>${text(item.message)}</p>
     <p class="action"><strong>Try next</strong> <span class="advice">${text(item.action)}</span></p>
     <p class="location"><code>${text(locations(item))}</code></p>
@@ -351,9 +503,27 @@ function finding(item: Baseline['findings'][number], index: number, scope?: numb
   </article>`
 }
 
+// Frequently repeated advice and headings only need a single dictionary entry.
+// Keep the data in an escaped, inert text node, separate from the CSP-hashed script.
+function pack(rows: Baseline['findings'], indices: Map<string,number>) {
+  const terms = new Map<string,number>()
+  const index = (value:string) => {
+    const entry = plain(value)
+    if (!terms.has(entry)) terms.set(entry,terms.size)
+    return terms.get(entry)!
+  }
+  const packed = rows.map(row=>[row.area ? indices.get(row.area) ?? 0 : 0,
+    ...[capitalize(row.category),capitalize(row.confidence),capitalize(row.severity),issueHeading(row),
+      row.message,row.action,locations(row),row.rule,row.area ?? '',...(row.related ?? []).map(locations)].map(index)])
+  const json = JSON.stringify({strings:[...terms.keys()],rows:packed})
+    .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+  return '<div hidden id="packed">'+json+'</div>'
+}
+
 function worklist(data: Baseline, indices: Map<string,number>) {
   const rows = data.findings
   if (!rows.length) return '<div id="findings"><p class="empty">No static findings in the analyzed files. Check coverage limits and inspect the rendered UI before drawing conclusions.</p></div>'
+  const paged = rows.length > staticRows
   const areas = ['all', 'components', 'styles', 'architecture', 'design', 'discovery']
   const chips = areas.map((area, i) => {
     const count = i === 0 ? rows.length : rows.filter(row => row.category === area).length
@@ -375,9 +545,10 @@ function worklist(data: Baseline, indices: Map<string,number>) {
         <span id="pager" hidden><button id="previous">Previous</button><button id="next">Next</button></span>
       </div>
     </div>
-    <div id="findings">
+    ${paged ? pack(rows.slice(maxRows),indices) + '<p class="print-note">Printing the current page only. The complete list is in backlog/findings.json.</p>' : ''}
+    <div id="findings"${paged ? ' class="paged"' : ''}>
       <p id="empty" class="empty" hidden>No matches. Reset the filters or try another search.</p>
-      ${rows.map((row,i) => finding(row,i,row.area ? indices.get(row.area) : undefined)).join('')}
+      ${(paged ? rows.slice(0,maxRows) : rows).map((row,i) => finding(row,i,row.area ? indices.get(row.area) : undefined)).join('')}
     </div>`
 }
 
@@ -407,6 +578,7 @@ export function renderBaseline(data: Baseline): string {
   <p class="lede">Static signals from this checkout. Confirm each issue in context and check the rendered interface before changing shared components or styles.</p>
   ${coverage(data)}
   ${inventory([['Findings', counts.findings], ['Files', counts.files], ['Components', counts.components], ['Stories', counts.stories], ['Tokens', counts.tokens]], true)}
+  ${data.workflow || data.changes ? '<div class="insights">'+historySummary(data)+workflowSummary(data)+'</div>' : ''}
   ${areaOverview(data,indices)}
   <div class="layout">
     <section aria-labelledby="priority">

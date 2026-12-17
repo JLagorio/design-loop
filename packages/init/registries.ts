@@ -2,28 +2,8 @@ import type { Snapshot } from '../core/index.js'
 import { example } from '../discovery/examples.js'
 import type { profile } from '../profile/index.js'
 import type { Baseline } from './types.js'
-
-const compare = (a:string,b:string) => a < b ? -1 : a > b ? 1 : 0
-type Route = {file:string,line:number,path:string,origin:string}
-
-// The graph includes script declarations and pages/app file conventions.
-// For template stacks we can observe a route convention without parsing the UI.
-export function routeEntries(snapshot:Snapshot, files:Map<string,string>): Route[] {
-  const routes:Route[] = []
-  for (const {kind,file,label,line} of snapshot.nodes) {
-    if (kind === 'route' && !example.test(file)) routes.push({file,line,path:label,origin:'graph'})
-  }
-  for (const file of files.keys()) {
-    if (example.test(file)) continue
-    const svelte = /(?:^|\/)src\/routes\/((?:[^/]+\/)*)\+page(?:@[^/]*)?\.svelte$/i.exec(file)
-    const vue = /(?:^|\/)pages\/(.+)\.vue$/i.exec(file)
-    if (!svelte && !vue) continue
-    const segments = (svelte?.[1] ?? vue![1]).split('/').filter(s => s && !/^\(.*\)$/.test(s))
-    if (vue && segments.at(-1) === 'index') segments.pop()
-    routes.push({file,line:1,path:'/'+segments.join('/'),origin:svelte?'sveltekit-convention':'nuxt-convention'})
-  }
-  return routes.sort((a,b)=>compare(a.file,b.file) || a.line-b.line || compare(a.path,b.path))
-}
+import { routeEntries, stateNavigation } from './navigation.js'
+export { routeEntries }
 
 type Index = Map<string,string[]>
 function append(index:Index, key:string, value:string) {
@@ -137,11 +117,12 @@ export function registries(data:Baseline, snapshot:Snapshot, project:ReturnType<
       ...base,components,scope:'Production declarations. Consumers are distinct files with resolved JSX renders.'
     },
     'intelligence/route-registry.json':{
-      ...base,routes,modules:routeModules,verification:'not-run',
-      scope:'Static paths and file conventions. Module references do not establish a route target.'
+      ...base,routes,stateTransitions:stateNavigation(snapshot,files),modules:routeModules,verification:'not-run',
+      scope:'Static paths and file conventions. State selections show direct JSX branches separately. Runtime navigation and guards are unverified.'
     },
     'intelligence/dependency-map.json':{
       ...base,modules:index.modules,stats:data.stats.architecture,
+      resolution:snapshot.resolution && (({targets,...summary})=>summary)(snapshot.resolution),
       unresolved:snapshot.findings.filter(f=>f.rule==='unresolved-import' || f.rule.startsWith('unsupported-')),
       findings:data.findings.filter(f=>f.category==='architecture')
     },

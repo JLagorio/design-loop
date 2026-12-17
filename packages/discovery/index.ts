@@ -1,10 +1,15 @@
-import { boundedFindings } from './findings.js'
+import { allowsFileRoutes, extensions, resolver, type Resolution } from './resolution.js'
+export { resolveFile } from './resolution.js'
 import { posix } from 'node:path'
 import { parse as parseCss } from 'postcss'
 import { isHtmlShell, scan } from './source.js'
-import { inspectScript, type Dependency } from './syntax.js'
+import { inspectScript, type Dependency, type RouteOrigin, type Selection } from './syntax.js'
 
-interface GraphNode {id: string, kind: string, label: string, file: string, line: number}
+interface GraphNode {
+  id:string, kind:string, label:string, file:string, line:number
+  origin?:RouteOrigin
+  navigation?:(Selection & {targetId?:string})[]
+}
 interface Edge {from: string, to: string, kind: string}
 interface Finding {
   rule: string
@@ -15,6 +20,7 @@ interface Finding {
 }
 
 export interface Graph {
+  resolution?: Resolution
   sourceDigest: string
   nodes: GraphNode[]
   edges: Edge[]
@@ -23,22 +29,9 @@ export interface Graph {
 }
 
 const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0
-const budget = {nodes: 30000, edges: 80000, findings: 1000, bindings: 60000}
-const extensions = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts', '.css', '.scss', '.vue', '.svelte']
-
-// Resolve against the in-memory allowlist. Even a relative reference which
-// escapes the selected application can never cause another file to be read.
-export function resolveFile(files: Map<string, string>, file: string, specifier: string) {
-  const path = posix.join(posix.dirname(file), specifier.split(/[?#]/, 1)[0])
-  if (files.has(path)) return path
-  if (/\.[mc]?jsx?$/.test(path)) {
-    const ts = path.replace(/j(sx?)$/, 't$1')
-    for (const variant of [ts, ts + 'x']) if (files.has(variant)) return variant
-  }
-  for (const base of [path, posix.join(path, 'index')]) {
-    for (const ext of extensions) if (files.has(base + ext)) return base + ext
-  }
-}
+// Parsers can return slices backed by an entire source string. Copy only the
+// names carried across batches, preserving UTF-16 code units exactly.
+const detached = (value:string) => Buffer.from(value,'utf16le').toString('utf16le')
 
 interface Ref {file: string, name: string}
 interface Symbols {
@@ -52,20 +45,19 @@ interface Symbols {
   renders: Set<string>
 }
 
-export function analyze(root: string, opts: {maxFiles?: number, maxBytes?: number} = {}): Graph {
-  const {files, limits: skipped, sourceDigest} = scan(root, opts)
+export function analyze(root: string, opts: {maxFiles?: number, maxBytes?: number} = {}, prepared = scan(root, opts)): Graph {
+  const {files, limits: skipped, sourceDigest} = prepared
   const limits = new Set(skipped)
   const nodes = new Map<string, GraphNode>()
   const edges = new Map<string, Edge>()
-  const findings = boundedFindings<Finding>(budget.findings,limits,'Finding budget reached')
+  const findings:Finding[] = []
+  const {resolution,link,styleImport} = resolver(root,files,limits)
   const symbols = new Map<string, Symbols>()
   const tokens = new Map<string, Set<string>>()
   const tokenUses = new Map<string, Set<string>>()
-  let bindings = 0
 
   function edge(from: string, to: string, kind: string) {
     if (from === to || !nodes.has(from) || !nodes.has(to)) return
-    if (edges.size >= budget.edges) { limits.add('Edge budget reached'); return }
     edges.set(JSON.stringify([from, to, kind]), {from, to, kind})
   }
   function declare(file: string, kind: string, label: string, line: number) {
@@ -75,25 +67,24 @@ export function analyze(root: string, opts: {maxFiles?: number, maxBytes?: numbe
     }
     const id = file + '#' + kind + ':' + label
     if (nodes.has(id)) return id
-    if (nodes.size >= budget.nodes) { limits.add('Node budget reached'); return }
     nodes.set(id, {id, kind, label, file, line})
     edge(id, file, 'declared-in')
     return id
   }
   function warn(file: string, line: number, rule: string, message: string) {
-    findings.add({rule, severity:'warning', file, line, message})
+    findings.push({rule, severity:'warning', file, line, message})
   }
   function depend(file: string, dep: Dependency, table?: Symbols) {
-    if (!/^\.\.?\//.test(dep.source)) {
-      if (/^(?:[@~#]\/|\/)/.test(dep.source)) limits.add('Path aliases not resolved')
-      return
-    }
-    if (dep.source.length > 1024) { limits.add('Long import paths skipped'); return }
-    const target = resolveFile(files, file, dep.source)
+    const relative = /^\.\.?(?:\/|$)/.test(dep.source)
+    const previous = resolution.unresolved
+    const target = link(file,detached(dep.source),dep.line)
+    if (target===null) return // A privacy gap is recorded once in limits, with all consumer sites in resolution.
     if (!target) {
+      if (!relative && previous === resolution.unresolved) return
       const ext = posix.extname(dep.source.split(/[?#]/, 1)[0])
       if (!ext || extensions.includes(ext)) {
-        warn(file, dep.line, 'unresolved-import', 'Relative dependency not found in scanned files')
+        warn(file, dep.line, 'unresolved-import', relative ? 'Relative dependency not found in scanned files' :
+          'Configured import or local workspace target could not be verified in scanned files')
       }
       return
     }
@@ -101,21 +92,19 @@ export function analyze(root: string, opts: {maxFiles?: number, maxBytes?: numbe
     if (!table) return
     if (dep.reexport && !dep.bindings.length) table.stars.push(target)
     for (const {local, imported} of dep.bindings) {
-      if (++bindings > budget.bindings) { limits.add('Binding budget reached'); break }
       const map = dep.reexport ? table.forwards : table.imports
-      map.set(local, {file:target, name:imported})
+      map.set(detached(local), {file:target, name:detached(imported)})
     }
   }
 
   // Reserve all file nodes before linking. The emitted graph has no dangling
-  // edges, including when a dependency is malformed or beyond the symbol cap.
+  // edges, including when a dependency is malformed or spans source batches.
   for (const file of files.keys()) {
     const kind = /\.s?css$/i.test(file) ? 'stylesheet' : 'module'
     nodes.set(file, {id:file, kind, file, line:1, label:posix.basename(file)})
   }
 
   for (const [file, source] of files) {
-    if (nodes.size >= budget.nodes) { limits.add('Node budget reached'); break }
     if (isHtmlShell(file, source)) continue
     if (/\.s?css$/i.test(file)) {
       try {
@@ -125,25 +114,24 @@ export function analyze(root: string, opts: {maxFiles?: number, maxBytes?: numbe
           const path = quoted?.[2] ?? /^url\(\s*([^\s'")]+)\s*\)/i.exec(rule.params)?.[1]
           if (!path) { limits.add('Unsupported CSS import syntax'); return }
           if (/^(?:[a-z][\w+.-]*:|\/\/|#)/i.test(path)) return
-          // CSS resolves bare URLs against this stylesheet, unlike JS packages.
-          const relative = path.startsWith('/') ? path : './' + path
-          depend(file, {source:relative, line:rule.source?.start?.line ?? 1, bindings:[]})
+          const source = /^url\(/i.test(rule.params) ? (path.startsWith('/')?path:'./'+path) : styleImport(file,path)
+          depend(file, {source, line:rule.source?.start?.line ?? 1, bindings:[]})
         })
         const uses = new Set<string>()
         tokenUses.set(file, uses)
         sheet.walkDecls(decl => {
           if (decl.prop.startsWith('--')) {
-            const id = declare(file, 'token', decl.prop, decl.source?.start?.line ?? 1)
+            const label = detached(decl.prop)
+            const id = declare(file, 'token', label, decl.source?.start?.line ?? 1)
             if (id) {
-              if (!tokens.has(decl.prop)) tokens.set(decl.prop, new Set())
-              tokens.get(decl.prop)!.add(id)
+              if (!tokens.has(label)) tokens.set(label, new Set())
+              tokens.get(label)!.add(id)
             }
           }
           // Quoted content and URL payloads may contain literal "var(...)" text.
           if (/["']|url\(/i.test(decl.value)) return
           for (const match of decl.value.matchAll(/\bvar\(\s*(--[\w-]{1,96})\s*[,)]/g)) {
-            if (++bindings > budget.bindings) { limits.add('Binding budget reached'); break }
-            uses.add(match[1])
+            uses.add(detached(match[1]))
           }
         })
       } catch {
@@ -164,13 +152,21 @@ export function analyze(root: string, opts: {maxFiles?: number, maxBytes?: numbe
     if (facts.dynamic) limits.add('Computed dependencies not resolved')
     if (facts.dynamicStories) limits.add('Unsupported Storybook filters or metadata, story coverage omitted')
     const table: Symbols = {
-      locals:new Map(), exports:facts.exports, imports:new Map(), forwards:new Map(), stars:[],
-      stories:[], component:facts.component, renders:facts.renders,
+      locals:new Map(), exports:new Map(), imports:new Map(), forwards:new Map(), stars:[],
+      stories:[], component:detached(facts.component), renders:new Set(),
     }
+    for (const [name,local] of facts.exports) table.exports.set(detached(name),detached(local))
+    for (const name of facts.renders) table.renders.add(detached(name))
     symbols.set(file, table)
-    for (const {kind, name, line} of facts.declarations) {
+    if (facts.navigation.length) nodes.get(file)!.navigation = facts.navigation.map(({line,selector,value,component})=>({
+      line,selector:detached(selector),value:detached(value),component:detached(component)
+    }))
+    for (const {kind, name:label, line, origin} of facts.declarations) {
+      if (origin?.endsWith('-convention') && !allowsFileRoutes(file,resolution)) continue
+      const name = detached(label)
       const id = declare(file, kind, name, line)
       if (!id) continue
+      if (origin) nodes.get(id)!.origin ??= origin
       if (kind === 'story') table.stories.push(id)
       else if (kind !== 'route' && kind !== 'state') table.locals.set(name, id)
     }
@@ -179,30 +175,43 @@ export function analyze(root: string, opts: {maxFiles?: number, maxBytes?: numbe
 
   // Follow named aliases, barrel exports and re-exported imports without
   // executing resolver hooks. Cycles are possible even in ordinary projects.
+  const known = new Map<string,string|undefined>()
   function exported(ref: Ref) {
     const seen = new Set<string>()
-    const queue = [ref]
-    for (const {file, name} of queue) {
-      if (seen.size >= 64) { limits.add('Re-export traversal budget reached'); break }
-      const key = file + '#' + name
-      if (seen.has(key)) continue
-      seen.add(key)
+    const queue:Ref[] = []
+    // Memoize a single-target chain. In a branching barrel, resolution order
+    // can differ by starting point, so cache only the requested symbol.
+    let branching = false
+    function enqueue(item:Ref) {
+      const key = item.file+'#'+item.name
+      if (!seen.has(key)) { seen.add(key); queue.push(item) }
+    }
+    function finish(id?:string) {
+      if (!branching) for (const key of seen) known.set(key,id)
+      else known.set(ref.file+'#'+ref.name,id)
+      return id
+    }
+    enqueue(ref)
+    for (const {file,name} of queue) {
+      const key = file+'#'+name
+      if (!branching && known.has(key)) return finish(known.get(key))
       const table = symbols.get(file)
       if (!table) continue
       const local = table.exports.get(name)
       if (local) {
         const id = table.locals.get(local)
-        if (id) return id
+        if (id) return finish(id)
         const imported = table.imports.get(local)
-        if (imported) queue.push(imported)
+        if (imported) { enqueue(imported); continue }
       }
       const forward = table.forwards.get(name)
-      if (forward) queue.push(forward)
-      if (name !== 'default') for (const target of table.stars) {
-        if (queue.length >= 128) { limits.add('Re-export traversal budget reached'); break }
-        queue.push({file:target, name})
+      if (forward) { enqueue(forward); continue }
+      if (name !== 'default') {
+        if (table.stars.length>1) branching = true
+        for (const target of table.stars) enqueue({file:target,name})
       }
     }
+    return finish()
   }
 
   for (const [file, table] of symbols) {
@@ -218,6 +227,10 @@ export function analyze(root: string, opts: {maxFiles?: number, maxBytes?: numbe
     for (const render of table.renders) {
       const id = resolved.get(render)
       if (id) edge(file, id, 'renders')
+    }
+    for (const branch of nodes.get(file)!.navigation ?? []) {
+      const id = resolved.get(branch.component)
+      if (id && nodes.get(id)?.kind==='component') branch.targetId=id
     }
     const subject = resolved.get(table.component)
     if (subject) for (const story of table.stories) edge(story, subject, 'covers')
@@ -235,10 +248,10 @@ export function analyze(root: string, opts: {maxFiles?: number, maxBytes?: numbe
   }
 
   return {
-    sourceDigest,
+    sourceDigest,resolution,
     nodes:[...nodes.values()].sort((a, b) => compare(a.id, b.id)),
     edges:[...edges.values()].sort((a, b) => compare(a.from, b.from) || compare(a.to, b.to) || compare(a.kind, b.kind)),
-    findings:findings.finish().sort((a, b) => compare(a.file, b.file) || a.line - b.line || compare(a.rule, b.rule)),
+    findings:findings.sort((a, b) => compare(a.file, b.file) || a.line - b.line || compare(a.rule, b.rule)),
     limits:[...limits].sort(),
   }
 }

@@ -169,5 +169,6 @@ export function planBreadth(files:Map<string,string>, snapshot:Snapshot, finding
   const omitted = areas.filter(a=>!a.reviewFiles.length).length
   const limits = omitted ? [omitted+(omitted === 1 ? ' source area' : ' source areas') +
     ' outside the 32-file review sample. Inspect omitted areas separately.'] : []
-  return {...priority,areas,reviewFiles,limits}
+  const areaByFile = new Map(paths.map(file=>[file,byFile.get(file)!.area.id]))
+  return {...priority,areas,reviewFiles,limits,areaByFile}
 }

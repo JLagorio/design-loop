@@ -13,7 +13,7 @@ Run init from the product root. In a monorepo the result covers the selected tre
 
 | State | What init observed |
 | --- | --- |
-| `not-detected` | No recognized Storybook signal within the scan limits |
+| `not-detected` | No recognized Storybook signal in the selected inputs |
 | `source-only` | Conventional story files |
 | `configured` | A Storybook dependency or configuration file |
 | `indexed` | At least one readable v4 or v5 `storybook-static/index.json` and no invalid indexes |
@@ -29,12 +29,16 @@ The profile never executes application scripts, imports configuration or starts 
 
 The profile supplements the source graph with a deterministic SHA-256 digest over relative paths and file hashes. This catches changes to manifests, lockfiles, selected tool configuration, documentation, backend sources, stories, Storybook configuration and conventional build indexes. File timestamps and absolute checkout locations are excluded. The profile returns relative paths, identifiers, fixed labels, counts and hashes. It omits source text, package scripts and raw index imports.
 
-The scan skips symbolic links, hardlinked files, sensitive path patterns, generated directories and hidden entries except `.storybook`. Only `index.json` is considered in each `storybook-static` directory. The traversal allows up to 2,048 directories, 24 levels, 60,000 entries and 4,096 entries per directory. It examines up to 5,000 inputs and 32 MiB total, with 1 MiB per ordinary file and 8 MiB for lockfiles and indexes. Each index supports up to 20,000 entries. Read the reported limits before relying on an unchanged digest. Changes to excluded or unread inputs may go undetected.
+The profiler visits all eligible directories and files inside the selected root, including eligible `tsconfig.json`, `jsconfig.json` and named variants such as `tsconfig.web-app.test.json`. It streams SHA-256 fingerprints in 64 KiB chunks. The size of an earlier backend file, document or lockfile cannot consume the remaining files' processing budget. An eligible later package still participates in stack detection.
+
+The profile reads one package manifest or built Storybook index for JSON parsing at a time. Parsed metadata, distinct paths and Storybook IDs require memory proportional to the selected project. An index can contain more than 20,000 entries. If a JSON input exceeds the runtime's supported string size, the profiler fingerprints its bytes and reports missing semantic coverage. Invalid or unreadable files and changes detected during a read also produce explicit limitations.
+
+The scan skips symbolic links, hardlinked files, sensitive path patterns, generated directories and hidden entries except `.storybook`. Only `index.json` is considered in each `storybook-static` directory. Check the reported limitations before relying on an unchanged digest. Edits to excluded or unread inputs may go undetected.
 
 ## Workspace boundaries
 
 Source discovery and project profiling consult the selected root's local `.gitignore` files while descending, even in an exported directory without Git. A child with a `.git` marker (directory, file or link) is treated as a separate checkout. Initialize that project separately if it belongs in scope. A nested reference application's Storybook installation and source never contribute to its parent's results when the reference directory is pruned.
 
-Rules apply in order within each directory. Common directory patterns, anchored paths, recursive `**`, filename wildcards, bracket ranges and `!` exceptions are supported. A pruned parent prevents traversal into its children. This is a conservative file filter. It does not run Git or inspect tracked status, global configuration, parent directories or `.git/info/exclude`. Explicitly ignored tracked files may be absent. Matching is case-sensitive. An unsafe, unreadable, invalid or oversized ignore file skips its scope and records a limit. Limits are 64 KiB per ignore file, 512 KiB of rules per pass, 1,024 patterns per file and 1,024 characters per pattern. Named POSIX character classes are unsupported.
+Rules apply in order within each directory. Common directory patterns, anchored paths, recursive `**`, filename wildcards, bracket ranges and `!` exceptions are supported. A pruned parent prevents traversal into its children. This is a conservative file filter. It does not run Git or inspect tracked status, global configuration, parent directories or `.git/info/exclude`. Explicitly ignored tracked files may be absent. Matching is case-sensitive. An unsafe, unreadable, invalid or oversized ignore file skips its scope and records a limit. Each ignore file is evaluated independently. Its safety limits are 64 KiB, 1,024 patterns and 1,024 characters per pattern. Named POSIX character classes are unsupported.
 
-Storybook build directories are normally generated and ignored. The profile inspects the selected root's `storybook-static/index.json` even if that output directory is listed in `.gitignore`. This exception covers only the index. Link checks, nested checkout boundaries and existing input size limits still apply. Other packages' build indexes and `.storybook` configuration follow the enclosing ignore rules.
+Storybook build directories are normally generated and ignored. The profile inspects the selected root's `storybook-static/index.json` even if that output directory is listed in `.gitignore`. This exception covers only the index. Link checks and nested checkout boundaries still apply. Other packages' build indexes and `.storybook` configuration follow the enclosing ignore rules.

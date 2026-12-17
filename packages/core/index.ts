@@ -1,14 +1,16 @@
+import { scan } from '../discovery/source.js'
 import { analyze, impact } from '../discovery/index.js'
 import { auditDesign } from '../design/index.js'
 import { Records } from '../../skills/design-loop/scripts/records.mjs'
 import { policy } from './config.js'
 import pkg from '../../package.json' with { type: 'json' }
 
-export function scanProduct(root: string) {
+export function scanProduct(root: string, sources?:ReturnType<typeof scan>) {
   const settings = policy(root)
-  const graph = analyze(root, settings)
-  const design = auditDesign(root, settings)
-  if (graph.sourceDigest !== design.sourceDigest)
+  const prepared = sources ?? scan(root,settings)
+  const graph = analyze(root, settings,prepared)
+  const design = auditDesign(root, settings,prepared)
+  if (graph.sourceDigest !== design.sourceDigest || (!sources && scan(root,settings).sourceDigest!==prepared.sourceDigest))
     throw Error('Sources changed between passes. Repeat the scan.')
   const findings = [...graph.findings, ...design.findings]
   const limits = [...new Set([...graph.limits, ...design.limits])].sort()
@@ -27,10 +29,12 @@ export function scanProduct(root: string) {
   if (blockers) reasons.push(String(blockers) + ' findings at or above ' + settings.failOn)
   const gate = {ok:!reasons.length, failOn:settings.failOn, reasons}
   return {version:1, engine:pkg.version, sourceDigest:graph.sourceDigest, counts, gate, limits, findings,
-    nodes:graph.nodes, edges:graph.edges, tokens:design.tokens, scales:design.scales, stats:design.stats}
+    nodes:graph.nodes, edges:graph.edges, resolution:graph.resolution, coverageDetail:prepared.coverage, tokens:design.tokens, scales:design.scales, stats:design.stats}
 }
 
-export type Snapshot = ReturnType<typeof scanProduct>
+type Observed = ReturnType<typeof scanProduct>
+type Detail = 'resolution'|'coverageDetail'
+export type Snapshot = Omit<Observed, Detail> & Partial<Pick<Observed, Detail>>
 
 export function dependencies(root: string, target: string) {
   target = target.replaceAll('\\', '/').replace(/^\.\//, '')

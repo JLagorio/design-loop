@@ -1,6 +1,6 @@
 # Design Loop
 
-**0.4.1 beta · Product and frontend audits for Codex, Claude Code, Gemini CLI and Antigravity.**
+**0.5.0 beta · Product and frontend audits for Codex, Claude Code, Gemini CLI and Antigravity.**
 
 Install once in your coding client. Open an application and run **Design Loop init**. The bundled engine inspects the selected checkout, generates an offline report with source locations and prepares a review plan. The agent compares distinct product areas, shared controls and architecture. A feature deep dive is a separate request. Existing application code and owner notes stay in place.
 
@@ -21,9 +21,13 @@ Use the native plugin manager in a profile that can access this repository. Loca
 
 Use a fresh session in the **target application**. The Codex and Gemini names are intentionally qualified. If Claude has a command collision, use `/design-loop:design-loop`. Native clients may prompt for trust. Select only an approved source.
 
-## First five minutes
+## What a complete init looks like
 
-**Upgrading from 0.3 or 0.4.0?** [Refresh the installed copy](docs/working-guide.md#upgrade-an-existing-install) in your client. Open a fresh session in the target application. Keep your existing notes, review evidence and cache. Run the qualified init command above. Expect **0.4.1**, eligible versus scanned counts, omitted areas and an application-wide summary. A few feature-specific review packets alone mean initialization is incomplete.
+**Upgrading from 0.3 or 0.4?** [Refresh the installed copy](docs/working-guide.md#upgrade-an-existing-install) in your client. Open a fresh session in the target application. Keep your existing notes, review evidence and cache. Run the qualified init command above. Expect **0.5.0**, eligible versus scanned counts, omitted areas and an application-wide summary. A few feature-specific review packets alone mean initialization is incomplete.
+
+The scanner processes **every eligible batch**. The default 256 files and 8 MiB are batch targets. One larger file gets a batch of its own. Review the per-file ledger for exclusions and parse failures.
+
+The agent then works through each production area. Look in `.design-loop/reports/current/` for all six generated notes, `areas/` for detailed references, and `knowledge/` for the host's source-backed investigation. A current baseline can still have pending areas. Ask for **survey** to see what remains. The [progress checker](docs/survey.md) checks references and structure. Independent reviewers still need to challenge the interpretation.
 
 Open **`.design-loop/reports/baseline.html`**. Check the area list against the application. Filter by components, styles and architecture. Compare a suspect native control with its related implementation. Check the source locations and gaps in [the project map](docs/init.md#local-evidence). Repeat init on the same checkout to reuse unchanged files. After changing an eligible source, ask for status to see whether the baseline is stale.
 
@@ -31,6 +35,7 @@ Use `audit` for a read-only evaluation. For a blank project or an unsupported UI
 
 | Request after the skill name | Expected result |
 | --- | --- |
+| `survey` | Which areas have current source checks, stale observations or open questions. |
 | `audit how people recover a failed save` | Prioritized findings, evidence and unknowns. No edits. |
 | `explore a faster way to assign work` | Four distinct structures on the same scenarios. A recommendation and an owner decision. |
 | `design the selected approach` | A runnable trial, critique, high-fidelity reference and approval request. |
@@ -59,6 +64,8 @@ The plugin never rewrites itself or silently transfers customer or company knowl
 | --- | --- |
 | [Native entry point](skills/design-loop/SKILL.md) and [CLI](apps/cli/index.ts) | One skill per client selects the workflow and calls the shipped engine. |
 | [Application areas](docs/area-coverage.md) and [registries](docs/registries.md) | Scan coverage, representative workflows, cross-area priorities and independent review samples. |
+| [Workflow traces](docs/workflow-traces.md) and [import resolution](docs/import-resolution.md) | Follow event bindings, shared components, supported data writes, native commands and related test imports. |
+| [Finding history](docs/recurrence.md) | Track new, persisting, absent and reappearing observations while preserving unknowns under incomplete coverage. |
 | [Discovery](packages/discovery/README.md) | JavaScript and TypeScript syntax trees, imports, JSX, CSS tokens, story associations and reverse dependencies. |
 | [Design audit](docs/design-audit.md) | Tokens, scales, duplicated styles, contrast, focus and keyboard signals with file and line references. |
 | [Components](docs/component-reuse.md), [styles](docs/style-reuse.md) and [architecture](docs/architecture-audit.md) | Native controls, competing abstractions, one-off styles, import cycles and shared UI boundaries. |

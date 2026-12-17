@@ -209,7 +209,7 @@ test('broad dashboard filters the full inventory across application areas and pa
   assert.equal(await visible.count(),0)
   await page.getByRole('button',{name:'Reset'}).click()
   assert.equal(await visible.count(),300)
-  await page.getByText('Scan budgets and exclusions').click()
+  await page.getByText('Batch sizes and exclusions').click()
   await page.getByText(/Show more areas/).click()
   for (const width of [320,375,768,1080,1440]) {
     await page.setViewportSize({width,height:750})
@@ -217,5 +217,105 @@ test('broad dashboard filters the full inventory across application areas and pa
   }
   await page.emulateMedia({media:'print'})
   assert.equal(await visible.count(),304)
+  assert.deepEqual(errors,[])
+})
+
+function current(): Baseline {
+  const data = broad()
+  data.engine = '0.5.0'
+  const c = data.coverageDetail!
+  c.enumerationComplete = true
+  c.maxBytes = 8 * 1024 * 1024
+  c.maxFiles = 100
+  c.batches = [{index:1,files:100,bytes:6200000,oversized:false},{index:2,files:1,bytes:9000000,oversized:true},
+    {index:3,files:63,bytes:800000,oversized:false}]
+  data.changes = {
+    version:1, digest:data.digest, previousDigest:'e'.repeat(64), mode:'compared',
+    counts:{new:3,persisting:300,reappeared:1,noLongerObserved:2,unknown:1},
+    items:[
+      {rule:'design.focus',category:'design',file:'app/Cart.tsx',line:44,previousLine:45,state:'reappeared'},
+      {rule:'style.important',category:'styles',file:'app/Deleted.css',line:9,state:'unknown',reason:'Source unavailable'}
+    ]
+  }
+  const screen = {file:'app/OrderView.tsx',line:5,area:'app',routes:['/orders'],screens:['OrderView']}
+  const event = {file:screen.file,line:32,name:'onSubmit'}
+  data.workflow = {
+    version:1, engine:data.engine,sourceDigest:data.sourceDigest,verification:'not-run',
+    stats:{traces:1,withEvents:1,withSharedComponents:1,withWrites:1,withTests:1,withGaps:0},
+    nativeCalls:[],traces:[{...screen,nativeCalls:[],events:[{...event,name:'onClick',line:18},event],state:[],gaps:[],
+      components:[{file:'ui/Button.tsx',line:9,name:'Button',shared:true,relation:'direct',path:[screen.file,'ui/Button.tsx']}],
+      writes:[{kind:'HTTP POST',file:'app/cart.ts',line:5,relation:'direct',path:[screen.file,'app/cart.ts'],event}],
+      tests:[{file:'app/cart.test.ts',line:2,target:'app/cart.ts',relation:'direct',path:['app/cart.test.ts','app/cart.ts'],match:'write-import'}]
+    }],limits:[]
+  }
+  return data
+}
+
+test('source batches, comparison states and specific static workflow links remain visible offline', () => {
+  const data = current()
+  const report = renderBaseline(data)
+  for (const signal of ['164 of 290 eligible files','3 batches','1 oversized file','Batch targets · 100 files or 8.0 MiB',
+    'Since the previous scan','app/Cart.tsx:44','app/Deleted.css:9','reappeared','persisting','no longer observed','unknown',
+    'backlog/recurrence.json','Inspect OrderView','/orders','onSubmit','ui/Button.tsx:9','HTTP POST','app/cart.ts:5',
+    'app/cart.test.ts:2','Static associations only','intelligence/workflow-traces.json']) assert.ok(report.includes(signal),signal)
+  assert.doesNotMatch(report,/per run|1 traces|onClick/)
+  data.changes!.mode = 'initial'
+  data.workflow!.traces[0].tests = []
+  data.workflow!.traces[0].writes = []
+  data.workflow!.traces[0].gaps = ['</summary><img src=x onerror=1>']
+  const initial = renderBaseline(data)
+  assert.match(initial,/establishes the comparison point/)
+  assert.doesNotMatch(initial,/Since the previous scan|<img/)
+  assert.match(initial,/No test linked/)
+  assert.match(initial,/No data change linked/)
+})
+
+test('large reports page compact data and keep all findings searchable without evaluating project strings', {skip:!browser}, async t => {
+  const data = current()
+  const payload = '</div><script>throw new Error()</script><img src=x onerror=1>&'
+  const last = {...data.findings[0],file:'src/Last.tsx',line:901,area:'src/cart',message:payload,
+    related:[{file:'src/more-1.tsx',line:10},{file:'src/more-2.tsx',line:45}]}
+  data.findings.push(...Array.from({length:3895},(_,i)=>({...last,message:'Other issue',line:i+1000})),last)
+  data.counts.findings = data.findings.length
+  const html = renderBaseline(data)
+  assert.match(html,/first 300 of 4200/)
+  assert.equal(html.match(/<article\b/g)?.length,300)
+  assert.doesNotMatch(html,/<img|<script>throw/)
+  const instance = await chromium.launch({executablePath:browser})
+  t.after(()=>instance.close())
+  const page = await instance.newPage({offline:true,viewport:{width:320,height:700}})
+  const errors:string[] = []
+  page.on('pageerror', err=>errors.push(err.message))
+  page.on('console', msg=>{if (msg.type()==='error') errors.push(msg.text())})
+  page.on('request', req=>errors.push(req.url()))
+  page.setDefaultTimeout(5000)
+  await page.setContent(html)
+  const status = page.getByRole('status')
+  assert.equal(await status.innerText(),'1–300 of 4200 shown')
+  await page.getByText('Inspect OrderView').click()
+  await page.getByText('Comparison details').click()
+  await page.getByText('Batch sizes and exclusions').click()
+  for (const width of [320,375,768,1080,1440]) {
+    await page.setViewportSize({width,height:750})
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),String(width))
+  }
+  await page.getByRole('button',{name:'Next',exact:true}).click()
+  assert.equal(await status.innerText(),'301–600 of 4200 shown')
+  const rows = page.locator('article:visible')
+  assert.equal(await rows.count(),300)
+  assert.ok(await page.locator('article').count()<=600)
+  await page.getByRole('button',{name:/Components/}).click()
+  await page.getByRole('combobox',{name:'Application area'}).selectOption({label:'src/cart'})
+  await page.getByRole('searchbox').fill('last.tsx:901')
+  assert.equal(await rows.count(),1)
+  assert.match(await rows.innerText(),/#4200/)
+  assert.ok((await rows.innerText()).includes(payload))
+  assert.match(await page.locator('#action').innerText(),/Last.tsx:901/)
+  await page.emulateMedia({media:'print'})
+  assert.equal(await rows.count(),1)
+  assert.equal(await page.locator('.print-note').isVisible(),true)
+  await page.emulateMedia({media:'screen'})
+  await page.getByRole('button',{name:'Reset'}).click()
+  assert.equal(await page.locator('article').count(),300)
   assert.deepEqual(errors,[])
 })

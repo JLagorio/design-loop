@@ -39,6 +39,7 @@ export const Ready: Story = {}`,
   })
   const graph = analyze(root)
   assert.deepEqual(graph, analyze(root))
+  assert.deepEqual(graph, analyze(root,{maxFiles:1,maxBytes:16}))
   assert.deepEqual(graph.findings, [])
   assert.deepEqual(graph.limits, [])
   const ids = graph.nodes.map(n => n.id)
@@ -102,18 +103,18 @@ test('source digest fingerprints sorted relative paths and bytes, independently 
   assert.notEqual(analyze(root).sourceDigest, expected)
 })
 
-test('skips hidden, generated, sensitive, oversized and binary files before parsing', t => {
+test('skips hidden, generated, sensitive and binary files while parsing beyond 512 KiB', t => {
   const root = project(t, {
     'src/main.ts': 'export const ok = 1', '.hidden/main.js': '', '.env.js': '', 'src/api-tokens.ts': '',
     'src/secret-store/main.ts': '', 'node_modules/ui/card.tsx':'', 'build/main.js': '', 'private/ui.css': '',
     'src/credentials.ts':'', 'src/app.min.js': '', 'src/types.d.ts':'', 'src/button.generated.tsx':'',
     'src/confidential/auth.ts':'', 'dist/app.js': '', '.storybook/config.ts':'', 'binary.js':'a\0b',
-    'big.js':' '.repeat(512 * 1024 + 1),
+    'big.js':' '.repeat(512 * 1024 + 1)+'export const reachable = 1',
   })
   const {files, limits} = scan(root)
-  assert.deepEqual([...files.keys()], ['src/main.ts'])
-  assert.ok(limits.includes('Files over 512 KiB skipped'))
-  assert.ok(limits.includes('Incomplete or binary files skipped'))
+  assert.deepEqual([...files.keys()].sort(), ['big.js','src/main.ts'])
+  assert.deepEqual(limits,['Incomplete or binary files skipped'])
+  assert.ok(analyze(root,{maxBytes:2048}).nodes.some(n=>n.id==='big.js#export:reachable'))
 })
 
 test('directory links, file links and hard links do not enter the graph', {skip:process.platform === 'win32'}, t => {
@@ -140,7 +141,7 @@ test('malformed input and unresolved imports cannot dump source or trigger execu
   assert.ok(graph.limits.includes('Computed dependencies not resolved'))
 })
 
-test('honors file budgets and tells empty application mounts apart from actual HTML', t => {
+test('single-file batches preserve empty sources and distinguish application mounts from actual HTML', t => {
   const shell = '<!doctype html><body>\n<div id="root"></div><script type="module" src="/src/main.tsx"></script></body>'
   const root = project(t, {'a.html':shell, 'b.js':'', 'c.js':''})
   assert.ok(isHtmlShell('index.html', shell))
@@ -148,9 +149,10 @@ test('honors file budgets and tells empty application mounts apart from actual H
   assert.ok(!isHtmlShell('index.html', '<body><script>alert(1)</script></body>'))
   assert.deepEqual(analyze(root).limits, [])
   const graph = analyze(root, {maxFiles:1})
-  assert.deepEqual(graph.nodes.map(n => n.id), ['a.html'])
-  assert.ok(graph.limits.includes('File budget reached'))
-  for (const maxFiles of [0, -1, 1.5, NaN, Infinity, 10001]) assert.throws(() => analyze(root, {maxFiles}))
+  assert.deepEqual(graph.nodes.map(n => n.id), ['a.html','b.js','c.js'])
+  assert.deepEqual(graph.limits,[])
+  assert.deepEqual(graph,analyze(root,{maxFiles:10001}))
+  for (const maxFiles of [0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER+1]) assert.throws(() => analyze(root, {maxFiles}))
 })
 
 test('CSS imports resolve bare and unquoted local URLs, quoted token names have no dependencies', t => {

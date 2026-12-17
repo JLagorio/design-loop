@@ -3,11 +3,16 @@
 import type { Node } from '@babel/types'
 import { posix } from 'node:path'
 import { parseSource, walk } from './source.js'
+import { example } from './examples.js'
+
+export type RouteOrigin = 'pages-convention'|'app-convention'|'jsx-route'|'route-object'
+export type Selection = {line:number,selector:string,value:string,component:string}
 
 interface Declaration {
   kind: 'component' | 'story' | 'model' | 'export' | 'route' | 'state'
   name: string
   line: number
+  origin?:RouteOrigin
 }
 
 export interface Dependency {
@@ -53,12 +58,70 @@ function classify(label: string, value: Node): Declaration['kind'] {
   return node.type === 'ClassDeclaration' ? 'model' : 'export'
 }
 
-function conventionRoute(file: string) {
+function conventionRoute(file: string):Declaration|undefined {
   const stem = file.replace(/\.[^.]+$/, '')
   const page = /(?:^|\/)pages\/(.+)$/.exec(stem)?.[1]
-  if (page && !/^(?:_|api\/)/.test(page)) return '/' + page.replace(/(?:^|\/)index$/, '')
+  if (page && !/^(?:_|api\/)/.test(page)) return {
+    kind:'route',line:1,origin:'pages-convention',name:'/' + page.replace(/(?:^|\/)index$/, '')
+  }
   const app = /(?:^|\/)app\/((?:[^/]+\/)*)page$/.exec(stem)?.[1]
-  if (app !== undefined) return '/' + app.split('/').filter(segment => segment && !/^\(.*\)$/.test(segment)).join('/')
+  if (app !== undefined) return {
+    kind:'route',line:1,origin:'app-convention',name:'/' + app.split('/').filter(segment => segment && !/^\(.*\)$/.test(segment)).join('/')
+  }
+}
+
+// Only direct named selectors and enum-like keys qualify. A switch on status,
+// icon or arbitrary text must never become a navigation map or retain UI copy.
+function selector(node:Node) {
+  const parts:string[] = []
+  while (node.type==='MemberExpression' && !node.computed && node.property.type==='Identifier') {
+    parts.push(node.property.name)
+    node=node.object
+  }
+  if (node.type!=='Identifier') return
+  parts.push(node.name)
+  const field = /^(?:active|current|selected|open)?(?:selection|page|view|tab|section|route|screen|destination|pane|navigation|nav)(?:key|name|id)?$/i
+  if (!field.test(parts[0]) && !(/^(?:kind|type|key|name|id)$/.test(parts[0]) && field.test(parts[1]))) return
+  const path = parts.reverse().join('.')
+  if (path.length<=128) return path
+}
+
+function selectionValue(node:Node|null|undefined) {
+  if (node?.type==='StringLiteral' && /^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(node.value)) return node.value
+  if (node?.type==='MemberExpression' && !node.computed && node.object.type==='Identifier' &&
+    node.property.type==='Identifier' && /^[A-Z]/.test(node.object.name)) return node.object.name+'.'+node.property.name
+}
+
+function directScreen(node:Node|null|undefined) {
+  if (node?.type==='BlockStatement' && node.body.length===1) node=node.body[0]
+  if (node?.type==='ReturnStatement') node=node.argument
+  if (node?.type!=='JSXElement') return
+  const tag = name(node.openingElement.name)
+  if (/^[A-Z][\w$]{0,127}$/.test(tag)) return tag
+}
+
+function selections(node:Node,out:Selection[]) {
+  if (node.type==='SwitchStatement') {
+    const path = selector(node.discriminant)
+    if (!path) return
+    const keys:{line:number,value:string}[] = []
+    for (const branch of node.cases) {
+      const value = selectionValue(branch.test)
+      if (value) keys.push({line:line(branch),value})
+      if (!branch.consequent.length) continue // grouped fallthrough cases
+      const component = directScreen(branch.consequent[0])
+      if (component) for (const item of keys) out.push({...item,selector:path,component})
+      keys.length=0
+    }
+  } else if (node.type==='IfStatement' || node.type==='ConditionalExpression' ||
+    (node.type==='LogicalExpression' && node.operator==='&&')) {
+    const test = node.type==='LogicalExpression' ? node.left : node.test
+    if (test.type!=='BinaryExpression' || test.operator!=='===') return
+    const path = selector(test.left)
+    const value = selectionValue(test.right)
+    const component = directScreen(node.type==='LogicalExpression' ? node.right : node.consequent)
+    if (path && value && component) out.push({line:line(test),selector:path,value,component})
+  }
 }
 
 export function inspectScript(file: string, source: string) {
@@ -72,7 +135,8 @@ export function inspectScript(file: string, source: string) {
   let meta: Node | undefined
   let dynamic = false
   const route = conventionRoute(file)
-  if (route && !inStory && !/\.(?:test|spec)\./.test(file)) declarations.push({kind:'route', name:route, line:1})
+  const production = !example.test(file) && !/(?:^|\/)e2e\/|\.(?:e2e|cy)\./i.test(file)
+  const navigation:Selection[] = []
 
   for (const top of ast.program.body) {
     if (top.type === 'ImportDeclaration') {
@@ -172,10 +236,11 @@ export function inspectScript(file: string, source: string) {
     }
   }
 
-  function addPath(value: string, node: Node) {
-    if (value && /^[\w/:*.[\]()-]+$/.test(value)) declarations.push({kind:'route', name:value, line:line(node)})
+  function addPath(value: string, node: Node,origin:RouteOrigin) {
+    if (value && /^[\w/:*.[\]()-]+$/.test(value)) declarations.push({kind:'route', name:value, line:line(node),origin})
   }
   walk(ast.program, node => {
+    if (production) selections(node,navigation)
     if (node.type === 'ImportExpression' || (node.type === 'CallExpression' && name(node.callee) === 'require')) {
       const spec = node.type === 'ImportExpression' ? node.source : node.arguments[0]
       if (spec?.type === 'StringLiteral') dependencies.push({source:spec.value, bindings:[], line:line(node)})
@@ -193,7 +258,7 @@ export function inspectScript(file: string, source: string) {
         if (attr.type !== 'JSXAttribute') continue
         const key = name(attr.name)
         if (/^on[A-Z]/.test(key)) declarations.push({kind:'state', name:key, line:line(attr)})
-        if (label === 'Route' && key === 'path' && attr.value?.type === 'StringLiteral') addPath(attr.value.value, attr)
+        if (label === 'Route' && key === 'path' && attr.value?.type === 'StringLiteral') addPath(attr.value.value, attr,'jsx-route')
       }
     }
     if (node.type === 'ObjectExpression') {
@@ -203,8 +268,10 @@ export function inspectScript(file: string, source: string) {
         if (name(prop.key) === 'path' && prop.value.type === 'StringLiteral') path = prop.value.value
         if (['component', 'Component', 'element', 'children'].includes(name(prop.key))) handler = true
       }
-      if (handler) addPath(path, node)
+      if (handler) addPath(path, node,'route-object')
     }
   })
-  return {declarations, exports, dependencies, renders, component, dynamic, dynamicStories}
+  // Keep the explicit declaration and its line when it repeats a convention.
+  if (route && production) declarations.push(route)
+  return {declarations, exports, dependencies, renders, component, dynamic, dynamicStories,navigation}
 }

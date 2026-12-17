@@ -1,7 +1,7 @@
-import { boundedFindings } from '../discovery/findings.js'
+import { fingerprint } from '../design/fingerprint.js'
 import { example as fixture } from '../discovery/examples.js'
 import type { File, JSXElement, JSXOpeningElement, Node } from '@babel/types'
-import type { Graph } from '../discovery/index.js'
+import { resolveFile, type Graph } from '../discovery/index.js'
 import { parseSource, walk } from '../discovery/source.js'
 import { inspectScript } from '../discovery/syntax.js'
 
@@ -11,7 +11,7 @@ type Finding = Site & {
   confidence:'high'|'medium'|'low', action:string, related?:Site[]
 }
 const library = /(?:^|\/)(?:components|ui|ui-kit|shared|primitives|design-system|@mui|@chakra-ui|@mantine|@radix-ui|antd|react-bootstrap)(?:\/|$)/i
-const scope = (file:string) => /^(?:apps|packages)\/[^/]+\//.exec(file)?.[0] ?? ''
+const scope = (file:string) => /^(?:apps|packages|clients|libs)\/[^/]+\//.exec(file)?.[0] ?? ''
 const key = (file:string, kind:string) => scope(file) + '#' + kind
 const location = (file:string, node:Node): Site => ({file, line:node.loc?.start.line ?? 1})
 const control = (name:string) => /^(?:Button|Input|TextInput|TextField|Select|Textarea|TextArea|Checkbox|Radio|Dialog)$/.test(name)
@@ -70,7 +70,7 @@ function styling(el:JSXOpeningElement, cssModules?:Set<string>) {
     if (value) props.push([name, value].join('='))
     else partial = true
   }
-  const signature = !partial && (classes.length || props.length) ? JSON.stringify([classes, props.sort()]) : ''
+  const signature = !partial && (classes.length || props.length) ? fingerprint([classes, props.sort()]) : ''
   const named = classes.some(name => /(?:^|[-_])(?:btn|button|input|select|textarea|checkbox|radio|dialog)(?:[-_]|$)/i.test(name))
   return {signature, styled: visual.size >= 2 || named || !!cssModule}
 }
@@ -83,14 +83,45 @@ function pattern(el:JSXElement, tag:string) {
     const name = child.openingElement.name
     if (name.type !== 'JSXIdentifier' || !/^[a-z]/.test(name.name)) return ''
     children.push(name.name)
-    if (children.length > 10) return ''
   }
   if (new Set(children).size < 2) return ''
   const {signature} = styling(el.openingElement)
-  return signature && JSON.stringify([tag, children, signature])
+  return signature && fingerprint([tag, children, signature])
 }
 
-function imports(ast:File) {
+// A full-inset backdrop alone could be a loader or decorative layer. Require
+// a named dialog component and an interactive child, and exclude delegation.
+function dialogOverlay(node:JSXElement, aliases:Map<string,string>) {
+  const el = node.openingElement
+  const classes = literal(attribute(el,'className') ?? attribute(el,'class')).split(/\s+/)
+  const styles = attribute(el,'style')
+  const props = new Map<string,string>()
+  if (styles?.type==='ObjectExpression') for (const item of styles.properties) {
+    if (item.type!=='ObjectProperty' || item.computed) continue
+    const name = item.key.type==='Identifier' ? item.key.name : literal(item.key)
+    props.set(name,item.value.type==='NumericLiteral' ? String(item.value.value) : literal(item.value))
+  }
+  const positioned = [...classes,props.get('position')].some(value=>value==='absolute' || value==='fixed')
+  const inset = classes.includes('inset-0') || props.get('inset')==='0'
+  const backdrop = classes.some(name=>/^(?:bg|backdrop)-/.test(name)) ||
+    props.get('background') || props.get('backgroundColor') || props.get('backdropFilter')
+  if (!positioned || !inset || !backdrop) return false
+  let action = false, delegated = false
+  walk(node, child=>{
+    if (child.type!=='JSXOpeningElement') return
+    const name = child.name
+    const tag = name.type==='JSXIdentifier' ? aliases.get(name.name) || name.name :
+      name.type==='JSXMemberExpression' ? name.property.name : ''
+    const namespace = name.type==='JSXMemberExpression' && name.object.type==='JSXIdentifier' ? name.object.name : ''
+    if (tag==='dialog' || /(?:Dialog|Modal)$/.test(tag) || /(?:Dialog|Modal)$/.test(namespace)) delegated = true
+    const handler = /^(?:button|Button)$/.test(tag) ? attribute(child,'onClick') : tag==='form' && attribute(child,'onSubmit')
+    if (handler && /^(?:ArrowFunctionExpression|FunctionExpression|Identifier|MemberExpression)$/.test(handler.type) &&
+      !(handler.type==='Identifier' && handler.name==='undefined')) action = true
+  })
+  return action && !delegated
+}
+
+function imports(ast:File, file:string, files:Map<string,string>, resolution?:Graph['resolution']) {
   const aliases = new Map<string,string>()
   const cssModules = new Set<string>()
   for (const decl of ast.program.body) {
@@ -99,7 +130,8 @@ function imports(ast:File) {
       for (const spec of decl.specifiers) if (spec.type !== 'ImportSpecifier') cssModules.add(spec.local.name)
       continue
     }
-    if (!library.test(decl.source.value)) continue
+    const target = resolveFile(files,file,decl.source.value,resolution)
+    if (!library.test(target ?? decl.source.value)) continue
     for (const spec of decl.specifiers) {
       if (spec.type === 'ImportSpecifier' && spec.importKind === 'type') continue
       const name = spec.type === 'ImportNamespaceSpecifier' ? '*' :
@@ -117,9 +149,9 @@ function append<T>(bucket:Map<string,T[]>, id:string, entry:T) {
   else bucket.set(id, [entry])
 }
 
-export function analyzeComponents(files:Map<string,string>, graph:Pick<Graph,'nodes'|'edges'>) {
+export function analyzeComponents(files:Map<string,string>, graph:Pick<Graph,'nodes'|'edges'|'resolution'>) {
   const limits = new Set<string>()
-  const {add:report,finish} = boundedFindings<Finding>(250,limits,'Component findings limited to 250 groups')
+  const findings:Finding[] = []
   const stats = {components:0, sharedControls:0, nativeControls:0, styledNativeControls:0,
     reuseCandidates:0, competingControls:0, repeatedPatterns:0}
   const shared = new Map<string,Site>()
@@ -133,6 +165,7 @@ export function analyzeComponents(files:Map<string,string>, graph:Pick<Graph,'no
   }
   const observed = new Map<string,Site>()
   const candidates: {kind:string, signature:string, site:Site, direct:boolean}[] = []
+  const overlays:Site[] = []
   const patterns = new Map<string,Site[]>()
   const rendered = new Map<string,string[]>()
   // A local render in a components directory does not make a private helper reusable.
@@ -143,7 +176,7 @@ export function analyzeComponents(files:Map<string,string>, graph:Pick<Graph,'no
       const source = files.get(file)
       let labels = new Set<string>()
       if (source) {
-        try { labels = new Set(inspectScript(file, source).exports.values()) }
+        try { labels = new Set([...inspectScript(file, source).exports.values()].filter(control)) }
         catch { limits.add('Unable to verify component exports') }
       }
       publicLabels.set(file, labels)
@@ -166,23 +199,21 @@ export function analyzeComponents(files:Map<string,string>, graph:Pick<Graph,'no
     if (available || consumers.some(file => file !== node.file)) definitions.add(node.file + '#' + kind)
   }
 
-  let elements = 0
   for (const file of [...files.keys()].sort()) {
+    if (fixture.test(file) || !/\.[mc]?(?:jsx?|tsx)$/i.test(file)) continue
     const source = files.get(file)!
-    if (fixture.test(file) || !/\.[mc]?(?:jsx?|tsx)$/i.test(file) || !source.includes('<')) continue
+    if (!source.includes('<')) continue
     let ast
     try { ast = parseSource(file, source) }
     catch { limits.add('Component analysis skipped unsupported JSX syntax'); continue }
-    const {aliases, cssModules} = imports(ast)
+    const {aliases, cssModules} = imports(ast,file,files,graph.resolution)
     const owners = new WeakMap<Node,string>()
     walk(ast.program, (node, parent) => {
-      if (elements >= 50000) return
       let owner = parent && owners.get(parent)
       if (node.type === 'FunctionDeclaration') owner = node.id?.name
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') owner = node.id.name
       if (owner) owners.set(node, owner)
       if (node.type !== 'JSXElement') return
-      elements++
       const el = node.openingElement
       const site = location(file, el)
       const name = el.name
@@ -200,6 +231,9 @@ export function analyzeComponents(files:Map<string,string>, graph:Pick<Graph,'no
       }
       const kind = native(el, tag)
       if (!kind) {
+        if ((tag==='div' || tag==='section') && owner && /(?:Dialog|Modal)$/.test(owner) &&
+          (parent?.type==='ArrowFunctionExpression' || parent?.type==='ReturnStatement') &&
+          !definitions.has(file+'#Dialog') && dialogOverlay(node,aliases)) overlays.push(site)
         const shape = pattern(node, tag)
         if (shape) append(patterns, key(file, shape), site)
         return
@@ -215,11 +249,19 @@ export function analyzeComponents(files:Map<string,string>, graph:Pick<Graph,'no
       }
       candidates.push({kind, signature, site, direct})
     })
-    if (elements >= 50000) { limits.add('Component scan reached 50000 JSX elements'); break }
   }
 
   for (const [id, site] of observed) if (!shared.has(id)) shared.set(id, site)
   stats.sharedControls = shared.size
+  for (const site of overlays) {
+    const provider = shared.get(key(site.file,'Dialog'))
+    if (!provider || provider.file===site.file) continue
+    stats.reuseCandidates++
+    stats.competingControls++
+    findings.push({...site,rule:'competing-control',severity:'warning',confidence:'medium',related:[provider],
+      message:'A custom interactive overlay may duplicate the shared Dialog.',
+      action:'Compare both dialogs in a rendered preview. Verify Escape, initial focus, Tab containment and focus return before deciding whether to reuse the shared Dialog.'})
+  }
   const repeats = new Map<string,Site[]>()
   const competitors = new Map<string,Site[]>()
   for (const {site, kind, signature, direct} of candidates) {
@@ -232,7 +274,7 @@ export function analyzeComponents(files:Map<string,string>, graph:Pick<Graph,'no
     }
     stats.reuseCandidates++
     if (direct) stats.competingControls++
-    report({...site, rule:direct ? 'competing-control' : 'shared-control-bypass',
+    findings.push({...site, rule:direct ? 'competing-control' : 'shared-control-bypass',
       severity:'warning', confidence:'medium', related:[provider],
       message:direct ? 'A local component rebuilds a styled native control alongside a shared ' + kind + ' candidate.' :
         'Custom styling on a native control overlaps an observed ' + kind + ' candidate.',
@@ -241,18 +283,13 @@ export function analyzeComponents(files:Map<string,string>, graph:Pick<Graph,'no
   function grouped(groups:Map<string,Site[]>, rule:string, message:string, minimum:number) {
     for (const sites of groups.values()) {
       if (sites.length < minimum) continue
-      const related = new Map<string,Site>()
-      for (const site of sites) {
-        if (site.file !== sites[0].file && !related.has(site.file)) related.set(site.file, site)
-        if (related.size >= 5) break
-      }
-      if (!related.size) continue
+      if (!sites.some(site => site.file !== sites[0].file)) continue
       if (rule === 'repeated-jsx') stats.repeatedPatterns++
       else {
         stats.reuseCandidates += sites.length
         if (rule === 'competing-control') stats.competingControls += sites.length
       }
-      report({...sites[0], rule, severity:'info', confidence:'medium', related:[...related.values()],
+      findings.push({...sites[0], rule, severity:'info', confidence:'medium', related:sites.slice(1),
         message:sites.length + message,
         action:'Compare interaction states and layout across the related files. Extract a shared variant only where behavior and intent match.'})
     }
@@ -260,5 +297,5 @@ export function analyzeComponents(files:Map<string,string>, graph:Pick<Graph,'no
   grouped(competitors, 'competing-control', ' local components each implement a styled control of the same kind.', 2)
   grouped(repeats, 'repeated-control', ' native controls repeat the same styling signature across files.', 2)
   grouped(patterns, 'repeated-jsx', ' styled containers repeat the same direct child tags across files.', 3)
-  return {stats, findings:finish(), limits:[...limits].sort()}
+  return {stats, findings, limits:[...limits].sort()}
 }

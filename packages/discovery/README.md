@@ -4,18 +4,27 @@
 
 Edges point from a consumer to a dependency. A symbol points to its containing file through `declared-in`. Importers link to files and, where resolved, symbols. The graph associates JSX with a component through `renders`, CSF stories with a component or render function through `covers`, and CSS with custom properties through `uses-token`. Story associations establish intent only. Verify behavior independently in the browser.
 
-`impact(graph, target)` follows these edges in reverse, returning sorted IDs and excluding the queried ID. A file change can affect all its consumers. A symbol query is narrower and can miss computed references, namespace imports and path aliases. Dependencies resolve against scanned files without executing project configuration. Route, component, model and state classification uses syntax and naming conventions. Vue, Svelte and HTML documents are indexed at file level only.
+`impact(graph, target)` follows these edges in reverse, returning sorted IDs and excluding the queried ID. A file change can affect all its consumers. A symbol query is narrower and can miss computed references and namespace imports. [Import resolution](../../docs/import-resolution.md) follows relative paths, local compiler aliases and named workspace packages against the scanned file index. A separate digest tracks changes to compiler configs and package manifests. Discovery never executes project configuration. Route, component, model and state classification uses syntax and naming conventions. Vue, Svelte and HTML documents are indexed at file level only.
 
 ## Source coverage
 
 Discovery enumerates candidate metadata before deciding which files to read. It takes turns across workspaces such as `apps/web` and `packages/ui`, then across areas such as `src/features/orders`, `src/pages/Settings` and `src/ui`. Entry points, shared controls, routes, JSX and styles get priority within an area. It visits production code before stories and examples. Paths are conventions and may group unrelated screens or split one feature across areas.
 
-The default budget is 6,000 files and 64 MiB of reads. Set [analysis settings](../../docs/runtime.md) to adjust `maxFiles` from 1 through 10,000 or `maxBytes` from 1 through 268,435,456. Each source must fit within 512 KiB. A file that cannot fit in the remaining budget is skipped and smaller files can still be read.
+The scanner works through every eligible candidate in batches. A new batch starts when adding the next source would exceed **256 files or 8 MiB** by default. An oversized file gets its own batch. The [analysis settings](../../docs/runtime.md#optional-settings) change the batch size. They leave total coverage and the source digest independent of batch boundaries on a stable checkout.
+
+The source map keeps paths and content hashes for the full scan and caches text only for the active batch. Looking up an evicted source rereads it and checks its hash. If the revision changes during a reread, retry on a stable checkout. Graph nodes, edges, findings and file metadata still grow with project size. A large individual file must fit in memory for parsing.
+
+The graph reserves all file IDs before linking imports and collects symbol declarations before following re-exports. A cycle terminates when traversal revisits the same file and export name. [Workflow traces](../../docs/workflow-traces.md) use the combined graph to connect a screen to components, event handlers, supported writes and test references across batches.
 
 Inspect `.design-loop/audits/coverage.json` after init. The source scanner reports the following fields.
 
-- **Eligible** counts supported single-link files detected after exclusions, including oversized candidates. **Scanned** counts files read as text. **Skipped** counts candidates omitted because of budgets, binary data, changes during scanning or read failures. These counts include bytes as well as files. Binary data can consume read budget without contributing scanned bytes.
-- **Areas** show the same counts by path. Each area also counts immediate excluded entries in that scope. A skipped directory counts once. The scanner never inventories its children. Global exclusions include hidden, generated, sensitive-looking, unsupported, ignored, nested repository and linked entries. Inspection can include up to 16 skipped source paths with reasons and eight ignored or nested repository paths. The scanner omits its own `.design-loop` state.
-- **Enumeration** is incomplete when traversal or ignore-rule processing cannot finish. Candidate counts then describe only the reachable portion. Safety limits include 8,192 directories, 8,192 entries per directory, depth 24, 100,000 directory entries and 8 MiB of candidate path names.
+- **Eligible** counts supported single-link files detected after exclusions. **Scanned** counts files read as text. **Skipped** counts candidates omitted because of binary data, changes during scanning or read failures. Totals include bytes and files.
+- **Batches** list file and byte counts plus an oversized flag. Look up an individual path in `included` for its batch, size and parser status. Check `omitted` for all skipped candidates and their reasons. The shorter `skippedSamples` list contains at most 16 examples.
+- **Areas** show the same counts by path. Each area also counts immediate excluded entries in that scope. An excluded directory counts once. The scanner never inventories its children. Exclusions include hidden, generated, sensitive-looking, unsupported, ignored, nested repository and linked entries. Up to eight ignored or nested repository paths appear in `exclusionSamples`. The scanner omits its own `.design-loop` state.
+- **Enumeration** is incomplete when traversal or ignore-rule processing cannot finish. Candidate counts then describe only the reachable portion.
 
 A source can be read even if the parser later fails. Check parser warnings and coverage in each area before treating zero findings as meaningful. Choose an appropriate root and keep paths and identifiers in the project’s authorized environment.
+
+## Text encodings
+
+The scanner accepts valid UTF-8 and BOM-marked UTF-16 LE or BE. For a script with embedded NULs, each zero must belong to a recognized literal in a parseable module. Ambiguous binary or malformed input remains a named omission in the ledger. Drift uses original bytes even when decoded text is identical.

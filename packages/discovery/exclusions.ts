@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 type Predicate = (part:string) => boolean
 type Rule = { directory:boolean, negate:boolean, matches:(parts:string[])=>boolean }
-const cap = {fileBytes:64*1024, totalBytes:512*1024, perFile:1024, length:1024}
+const cap = {fileBytes:64*1024, perFile:1024, length:1024}
 
 // Use the same wildcard matcher for characters (*) and complete path segments (**).
 // Only the most recent star needs a retry. No pattern can execute code or supply
@@ -73,18 +73,16 @@ function parse(line:string, depth:number): Rule | undefined {
   return {negate,directory,matches:parts=>matches(pieces,parts,depth)}
 }
 
-function readRules(path:string, depth:number, budget:{bytes:number}) {
+function readRules(path:string, depth:number) {
   const meta = lstatSync(path,{throwIfNoEntry:false})
   if (!meta) return []
-  if (!meta.isFile() || meta.nlink !== 1 || meta.size > cap.fileBytes ||
-      budget.bytes + meta.size > cap.totalBytes) throw Error('Unusable ignore file')
+  if (!meta.isFile() || meta.nlink !== 1 || meta.size > cap.fileBytes) throw Error('Unusable ignore file')
   const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
   try {
     const opened = fstatSync(fd)
     if (!opened.isFile() || opened.nlink !== 1 || opened.dev !== meta.dev ||
         opened.ino !== meta.ino || opened.size !== meta.size) throw Error('Ignore file changed')
     const bytes = Buffer.alloc(meta.size)
-    budget.bytes += meta.size
     if (readSync(fd,bytes,0,bytes.length,0) !== meta.size || bytes.includes(0)) throw Error('Invalid ignore file')
     const lines = new TextDecoder('utf-8',{fatal:true}).decode(bytes).split(/\r?\n/)
     const rules:Rule[] = []
@@ -101,7 +99,6 @@ function readRules(path:string, depth:number, budget:{bytes:number}) {
 // filtered. An excluded parent must be pruned before reading its descendants.
 export function exclusions(root:string, limits:Set<string>) {
   const cache = new Map<string, Rule[] | null>()
-  const budget = {bytes:0}
   let ignored = 0, nested = 0
   const samples:string[] = []
   function rules(dir:string):Rule[] | null {
@@ -111,7 +108,7 @@ export function exclusions(root:string, limits:Set<string>) {
     let result:Rule[] | null = null
     if (parent) {
       try {
-        const local = readRules(join(root,dir,'.gitignore'),dir ? dir.split('/').length : 0,budget)
+        const local = readRules(join(root,dir,'.gitignore'),dir ? dir.split('/').length : 0)
         result = local.length ? parent.concat(local) : parent
       } catch { limits.add('Unsafe, unreadable or unsupported .gitignore. Affected subtree skipped.') }
     }

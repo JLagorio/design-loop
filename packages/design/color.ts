@@ -55,12 +55,16 @@ export function effective(block: Block) {
 
 function resolveColor(value: string, local: Map<string, Style>, globals: Map<string, string>) {
   let inherited = false
-  for (let depth = 0; depth <= 12; depth++) {
+  const visited = new Set<string>()
+  while (true) {
     const name = alias.exec(value)?.[1]
     if (!name) return color(value)
     // Inherited properties resolve their var() references at the ancestor.
     // A local override of a dependency cannot change that computed value.
     if (!local.has(name)) inherited = true
+    const key = (inherited ? 'global:' : 'local:') + name
+    if (visited.has(key)) return
+    visited.add(key)
     const next = inherited ? globals.get(name) : local.get(name)?.value
     if (!next) return
     value = next

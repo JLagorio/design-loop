@@ -4,6 +4,8 @@ When the host supports subagents, follow [the dispatch procedure](runtime.md#del
 
 Every delivered conclusion needs a check by someone other than its author. A prompt saying "now be the critic" in the author's session is self-review. Distinguish independent technical evidence, owner preference and actual participant research.
 
+For [init](initialize.md#4-review-independently), distinguish the full static pass, the host’s investigation of every production area and the independently assigned sample. Report how many areas and files the reviewers actually examined. Never extend a receipt to unassigned cases or later survey notes. Ask a separate reviewer to reproduce material claims outside that sample, or report them as independently unverified.
+
 ## Run a fresh check
 
 1. Freeze the subject. Name the task, expected behavior, sources and exact local revision, including uncommitted changes. Include every relevant input and dependency. Write the acceptance cases before the verdict. For a read-only assessment, use a response-only record. No files required.

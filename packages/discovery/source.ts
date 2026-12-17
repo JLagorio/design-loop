@@ -10,19 +10,19 @@ import { exclusions } from './exclusions.js'
 
 const generated = /^(?:node_modules|bower_components|coverage|build|out|dist|generated|vendor|target|temp|tmp|logs?|venv|cache|__snapshots__|__generated__|storybook-static|playwright-report|test-results)$/i
 const sensitive = /(?:credential|password|secret|private|confidential|keyring|vault|certificate|backup|(?:^|[-_.])(?:env|keys?|certs?|data|token|(?:api|access|auth|refresh).?tokens?|id_rsa|dumps?|production|prod|local)(?:$|[-_.]))/i
+// Classify a candidate path without touching the file system or testing existence.
+export const sensitivePath = (path:string) => path.split('/').some(part=>sensitive.test(part))
 const supported = /\.(?:[mc]?[jt]sx?|s?css|vue|svelte|html)$/i
 const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0
 
 const MiB = 1024 * 1024
-const caps = { directories: 8192, entries: 100000, width: 8192, depth: 24,
-  pathBytes: 8 * MiB, fileBytes: 512 * 1024 }
-
 export type SourceCounts = {
   eligibleFiles:number, eligibleBytes:number, scannedFiles:number, scannedBytes:number,
   skippedFiles:number, skippedBytes:number
 }
 export type SourceCoverage = SourceCounts & {
   maxFiles:number, maxBytes:number, enumerationComplete:boolean
+  batches?:SourceBatch[]
   areas:Array<SourceCounts & {area:string,excludedEntries:number}>
   skippedSamples:Array<{file:string,reason:string}>
   excluded:{ignored:number,nested:number,generated:number,hidden:number,sensitive:number,links:number,unsupported:number}
@@ -110,17 +110,127 @@ function* schedule(candidates:Candidate[]) {
 
 const totals = ():SourceCounts => ({eligibleFiles:0,eligibleBytes:0,scannedFiles:0,scannedBytes:0,skippedFiles:0,skippedBytes:0})
 
-export function scan(root: string, opts: {maxFiles?: number,maxBytes?:number} = {}): {
-  files: Map<string, string>
-  limits: string[]
-  sourceDigest: string
-  coverage: SourceCoverage
-} {
-  const maxFiles = opts.maxFiles ?? 6000, maxBytes = opts.maxBytes ?? 64 * MiB
-  if (!Number.isInteger(maxFiles) || maxFiles < 1 || maxFiles > 10000)
-    throw Error('maxFiles must be an integer from 1 to 10000')
-  if (!Number.isInteger(maxBytes) || maxBytes < 1 || maxBytes > 256 * MiB)
-    throw Error('maxBytes must be an integer from 1 to 268435456')
+type SourceEntry = Candidate & {batch:number,hash:string}
+export type SourceBatch = {index:number,files:number,bytes:number,oversized:boolean}
+export type ScanOptions = {
+  maxFiles?:number, maxBytes?:number
+  onBatch?:(batch:SourceBatch,totalFiles:number)=>void
+}
+export const defaults = {maxFiles:256,maxBytes:8*MiB}
+
+// Loading the next file must not leave an earlier batch resident. A digest
+// verified reread lets aliases, cross-batch links and later analysis passes
+// use one consistent source revision without writing raw application code.
+function readSource(home:string, canonical:string, item:Candidate) {
+  const path = join(home,item.file)
+  if (realpathSync(path)!==join(canonical,item.file)) throw Error('Links skipped')
+  const fd = openSync(path,constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
+  try {
+    const opened = fstatSync(fd)
+    if (!opened.isFile() || opened.nlink!==1 || opened.dev!==item.dev || opened.ino!==item.ino || opened.size!==item.size)
+      throw Error('Files changed during scan')
+    const hash = createHash('sha256')
+    const buffer = Buffer.allocUnsafe(Math.min(item.size,256*1024))
+    let decoder:TextDecoder|undefined
+    let offset = 0, body = ''
+    while (offset<item.size) {
+      const n = readSync(fd,buffer,0,Math.min(buffer.length,item.size-offset),offset)
+      if (!n) throw Error('Incomplete or binary files skipped')
+      const bytes = buffer.subarray(0,n)
+      hash.update(bytes)
+      if (!decoder) {
+        // A BOM is positive evidence for UTF-16. Do not guess encodings from
+        // arbitrary zero bytes, and retain the original byte hash for drift.
+        const bom=n>=2 ? bytes.readUInt16BE(0) : 0
+        decoder=new TextDecoder(bom===0xfffe?'utf-16le':bom===0xfeff?'utf-16be':'utf-8',{fatal:true})
+      }
+      body += decoder.decode(bytes,{stream:true})
+      offset += n
+    }
+    const final = fstatSync(fd)
+    if (final.size!==opened.size || final.mtimeMs!==opened.mtimeMs || final.nlink!==1)
+      throw Error('Files changed during scan')
+    body += decoder?.decode() ?? ''
+    if (body.includes('\x00')) {
+      // Valid scripts can use an actual NUL inside a quoted separator.
+      // Require every NUL to be covered by a literal in a parseable module.
+      if (!/\.[mc]?[jt]sx?$/i.test(item.file) || /[\x01-\x08\x0e-\x1f]/.test(body))
+        throw Error('Incomplete or binary files skipped')
+      try {
+        const zeros=new Set<number>()
+        for (let i=body.indexOf('\x00');i>=0;i=body.indexOf('\x00',i+1)) zeros.add(i)
+        walk(parseSource(item.file,body),node=>{
+          if ((node.type==='StringLiteral' || node.type==='TemplateElement' || node.type==='DirectiveLiteral')
+            && node.start!=null && node.end!=null) {
+            for (let i=node.start;i<node.end;i++) if (body[i]==='\x00') zeros.delete(i)
+          }
+        })
+        if (zeros.size) throw Error()
+      } catch { throw Error('Incomplete or binary files skipped') }
+    }
+    return {text:body,hash:hash.digest('hex')}
+  } finally {closeSync(fd)}
+}
+
+class BatchSources extends Map<string,string> {
+  #entries = new Map<string,SourceEntry>()
+  #active = new Map<string,string>()
+  #batch = 0
+  #home:string
+  #canonical:string
+  constructor(home:string,canonical:string) {
+    super()
+    this.#home = home
+    this.#canonical = canonical
+  }
+  #retain(item:SourceEntry, text:string) {
+    if (this.#batch!==item.batch) this.#active.clear()
+    this.#batch=item.batch
+    this.#active.set(item.file,text)
+    return text
+  }
+  append(item:SourceEntry,text:string) {
+    // The backing map is only a key index. All public value readers below
+    // use the same batched view, including forEach and entries().
+    super.set(item.file,'')
+    this.#entries.set(item.file,item)
+    this.#retain(item,text)
+  }
+  override get(file:string) {
+    const item=this.#entries.get(file)
+    if (!item) return
+    const cached=this.#active.get(file)
+    if (cached!==undefined) return cached
+    let current
+    try {current=readSource(this.#home,this.#canonical,item)}
+    catch {throw Error('Sources changed or became unreadable between batches. Retry on a stable revision.')}
+    if (current.hash!==item.hash) throw Error('Sources changed between batches. Retry on a stable revision.')
+    return this.#retain(item,current.text)
+  }
+  override *entries(): MapIterator<[string,string]> {
+    for (const file of this.keys()) yield [file,this.get(file)!]
+  }
+  override [Symbol.iterator]() { return this.entries() }
+  override *values(): MapIterator<string> {
+    for (const file of this.keys()) yield this.get(file)!
+  }
+  override forEach(fn:(text:string,file:string,map:Map<string,string>)=>void,that?:unknown) {
+    for (const file of this.keys()) fn.call(that,this.get(file)!,file,this)
+  }
+  override set(_file:string,_text:string):this { throw Error('Read-only source index') }
+  override clear():void { throw Error('Read-only source index') }
+  override delete(_file:string):boolean { throw Error('Read-only source index') }
+  get resident() { return {batch:this.#batch,files:this.#active.size} }
+}
+
+export function residentBatch(files:Map<string,string>) {
+  return files instanceof BatchSources ? files.resident : undefined
+}
+
+export function scan(root:string,opts:ScanOptions={}) {
+  const maxFiles=opts.maxFiles ?? defaults.maxFiles, maxBytes=opts.maxBytes ?? defaults.maxBytes
+  if (!Number.isSafeInteger(maxFiles) || maxFiles<1) throw Error('maxFiles must be a positive safe integer')
+  if (!Number.isSafeInteger(maxBytes) || maxBytes<1) throw Error('maxBytes must be a positive safe integer')
   if (!root || !root.trim()) throw Error('Select a product directory')
   const home = resolve(root)
   try {
@@ -131,7 +241,7 @@ export function scan(root: string, opts: {maxFiles?: number,maxBytes?:number} = 
   const canonical = realpathSync(home)
   const limits = new Set<string>()
   const policy = exclusions(home,limits)
-  const files = new Map<string, string>()
+  const files = new BatchSources(home,canonical)
   const hashes = new Map<string, string>()
   const coverage:SourceCoverage = {...totals(),maxFiles,maxBytes,enumerationComplete:true,areas:[],skippedSamples:[],
     excluded:{ignored:0,nested:0,generated:0,hidden:0,sensitive:0,links:0,unsupported:0},exclusionSamples:[]}
@@ -149,9 +259,8 @@ export function scan(root: string, opts: {maxFiles?: number,maxBytes?:number} = 
     excluded.set(area,(excluded.get(area) ?? 0)+1)
   }
 
-  const queue = [{prefix:'',depth:0}]
-  let entries = 0, pathBytes = 0
-  directories: for (const {prefix, depth} of queue) {
+  const queue = ['']
+  for (const prefix of queue) {
     const dir = join(home, prefix)
     const names:string[] = []
     try {
@@ -163,14 +272,6 @@ export function scan(root: string, opts: {maxFiles?: number,maxBytes?:number} = 
       try {
         for (let row; (row = handle.readSync());) {
           if (row.name === '.design-loop') continue
-          if (++entries > caps.entries) {
-            incomplete('Directory entry budget reached')
-            break directories
-          }
-          if (names.length >= caps.width) {
-            incomplete('Skipped oversized directory')
-            continue directories
-          }
           names.push(row.name)
         }
       } finally { handle.closeSync() }
@@ -193,14 +294,11 @@ export function scan(root: string, opts: {maxFiles?: number,maxBytes?:number} = 
         }
         if (policy.skip(file,stat.isDirectory())) { omit(prefix); continue }
         if (stat.isDirectory()) {
-          if (depth >= caps.depth || queue.length >= caps.directories) incomplete('Directory budget reached')
-          else queue.push({prefix:file+'/', depth:depth+1})
+          queue.push(file+'/')
           continue
         }
         if (!stat.isFile() || !supported.test(name)) { omit(prefix,'unsupported'); continue }
         if (/\.(?:min|bundle|generated|d)\./i.test(name)) { omit(prefix,'generated'); continue }
-        pathBytes += Buffer.byteLength(file)
-        if (pathBytes > caps.pathBytes) { incomplete('Source path budget reached'); break directories }
         const area = sourceArea(file)
         if (!counts.has(area)) counts.set(area,totals())
         const scope = counts.get(area)!
@@ -215,40 +313,40 @@ export function scan(root: string, opts: {maxFiles?: number,maxBytes?:number} = 
   Object.assign(coverage.excluded,{ignored,nested})
   coverage.exclusionSamples = samples
   if ([...limits].some(message=>message.includes('.gitignore'))) coverage.enumerationComplete = false
-  let bytesRead = 0
+  const batches:SourceBatch[] = []
+  coverage.batches=batches
+  const included:{file:string,batch:number,bytes:number}[] = []
+  const omitted:{file:string,reason:string}[] = []
+  let batch:SourceBatch|undefined
   for (const item of schedule(candidates)) {
-    const {file,size,area} = item
-    const scope = counts.get(area)!
-    function skip(reason:string) {
+    const {file,size,area}=item
+    const scope=counts.get(area)!
+    let source
+    try { source=readSource(home,canonical,item) }
+    catch(error) {
+      const reason=error instanceof Error && ['Files changed during scan','Links skipped','Incomplete or binary files skipped'].includes(error.message)
+        ? error.message : 'Unreadable or unrepresentable source skipped'
       limits.add(reason)
       scope.skippedFiles++
-      scope.skippedBytes += size
-      if (coverage.skippedSamples.length < 16) coverage.skippedSamples.push({file,reason})
+      scope.skippedBytes+=size
+      omitted.push({file,reason})
+      if (coverage.skippedSamples.length<16) coverage.skippedSamples.push({file,reason})
+      continue
     }
-    if (size > caps.fileBytes) { skip('Files over 512 KiB skipped'); continue }
-    if (files.size >= maxFiles) { skip('File budget reached'); continue }
-    if (bytesRead + size > maxBytes) { skip('Content byte budget reached'); continue }
-    try {
-      const path = join(home,file)
-      if (realpathSync(path) !== join(canonical,file)) { skip('Links skipped'); continue }
-      const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
-      try {
-        const opened = fstatSync(fd)
-        if (!opened.isFile() || opened.nlink !== 1 || opened.dev !== item.dev || opened.ino !== item.ino || opened.size !== size) {
-          skip('Files changed during scan')
-          continue
-        }
-        const buffer = Buffer.alloc(size)
-        const count = readSync(fd,buffer,0,buffer.length,0)
-        bytesRead += count
-        if (count !== size || buffer.includes(0)) { skip('Incomplete or binary files skipped'); continue }
-        files.set(file,buffer.toString('utf8'))
-        hashes.set(file,createHash('sha256').update(buffer).digest('hex'))
-        scope.scannedFiles++
-        scope.scannedBytes += size
-      } finally { closeSync(fd) }
-    } catch { skip('Unreadable source skipped') }
+    if (!batch || batch.files>=maxFiles || batch.bytes+size>maxBytes) {
+      if (batch) opts.onBatch?.({...batch},files.size)
+      batch={index:batches.length+1,files:0,bytes:0,oversized:size>maxBytes}
+      batches.push(batch)
+    }
+    batch.files++
+    batch.bytes+=size
+    included.push({file,batch:batch.index,bytes:size})
+    files.append({...item,batch:batch.index,hash:source.hash},source.text)
+    hashes.set(file,source.hash)
+    scope.scannedFiles++
+    scope.scannedBytes+=size
   }
+  if (batch) opts.onBatch?.({...batch},files.size)
   for (const area of [...counts.keys()].sort(compare)) {
     const scope = counts.get(area)!
     for (const key of Object.keys(scope) as (keyof SourceCounts)[]) coverage[key] += scope[key]
@@ -256,7 +354,7 @@ export function scan(root: string, opts: {maxFiles?: number,maxBytes?:number} = 
   }
   const digest = createHash('sha256')
   for (const file of [...hashes.keys()].sort()) digest.update(JSON.stringify([file,hashes.get(file)])+'\n')
-  return {files, limits:[...limits].sort(), sourceDigest:digest.digest('hex'),coverage}
+  return {files:files as Map<string,string>, limits:[...limits].sort(), sourceDigest:digest.digest('hex'),coverage,included,omitted}
 }
 
 export function parseSource(file: string, source: string): File {

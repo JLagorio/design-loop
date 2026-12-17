@@ -112,11 +112,11 @@ test('multiple production importers provide evidence for shared CSS outside conv
   assert.deepEqual(ambiguous.findings,[])
 })
 
-test('limits report size while preserving total signal counts',()=>{
+test('retains every arbitrary utility cluster and total signal counts',()=>{
   const out = report({'Cards.tsx': 'const List = <>' + '<div className="p-[3px] bg-[#f0f]" />'.repeat(1010) + '</>'})
   assert.equal(out.stats.arbitraryUtilities,2020)
-  assert.equal(out.findings.length,1000)
-  assert.ok(out.limits.includes('Style finding budget reached'))
+  assert.equal(out.findings.length,1010)
+  assert.deepEqual(out.limits,[])
 })
 
 test('keeps separate applications apart and respects identical colors, declaration order and priority',()=>{
@@ -132,7 +132,7 @@ test('keeps separate applications apart and respects identical colors, declarati
 })
 
 test('one-off scale counts and token matches stay inside each application or package',()=>{
-  for (const folder of ['apps', 'packages']) {
+  for (const folder of ['apps', 'packages', 'clients', 'libs']) {
     const file = folder + '/web/src/styles.css'
     const web = {[file]:'.alert{padding:3px; color:#ceac00; border-radius:13px}'}
     const baseline = report(web).findings

@@ -1,4 +1,3 @@
-import { boundedFindings } from '../discovery/findings.js'
 import { example as excluded } from '../discovery/examples.js'
 import type { File, Node } from '@babel/types'
 import { resolveFile, type Graph } from '../discovery/index.js'
@@ -23,7 +22,7 @@ const shared = /(?:^|\/)(?:ui|ui-kit|primitives|design-system|components\/common
 
 // Only explicit static value edges participate. Discovery also has symbol,
 // require(), import() and type edges, none of which should create a value cycle.
-function links(file:string, ast:File, files:Map<string,string>, allowed?:Set<string>) {
+function links(file:string, ast:File, files:Map<string,string>, allowed?:Set<string>, resolution?:Graph['resolution']) {
   const result:Link[] = []
   if (!allowed?.size) return result
   for (const top of ast.program.body) {
@@ -35,8 +34,8 @@ function links(file:string, ast:File, files:Map<string,string>, allowed?:Set<str
         top.specifiers.every(s => s.type === 'ExportSpecifier' && s.exportKind === 'type')) continue
     } else continue
     const path = top.source?.value
-    if (!path || !/^\.\.?\//.test(path) || path.length > 1024 || /[?#]/.test(path)) continue
-    const to = resolveFile(files, file, path)
+    if (!path || path.includes('?') || path.indexOf('#',1) >= 0) continue
+    const to = resolveFile(files, file, path, resolution)
     if (to && allowed.delete(to)) result.push({to, line:line(top)})
   }
   return result
@@ -163,10 +162,10 @@ function cycleTraces(adjacency:Map<string, Link[]>) {
   return traces.sort((a,b) => a[0].file < b[0].file ? -1 : 1)
 }
 
-export function analyzeArchitecture(files:Map<string,string>, graph:Pick<Graph,'nodes'|'edges'>) {
+export function analyzeArchitecture(files:Map<string,string>, graph:Pick<Graph,'nodes'|'edges'|'resolution'>) {
   const stats = {modules:0, dependencies:0, cycles:0, boundaryCrossings:0, mixedComponents:0, sharedWithIO:0, featureFanout:0}
   const limits = new Set<string>()
-  const {add:report,finish} = boundedFindings<Finding>(500,limits,'Architecture findings limited to 500')
+  const findings:Finding[] = []
   const scripts = new Set([...files.keys()].filter(f => /\.[mc]?[jt]sx?$/i.test(f) && !excluded.test(f)).sort())
   const allowed = new Map<string,Set<string>>()
   for (const {from,to,kind} of graph.edges) {
@@ -176,11 +175,12 @@ export function analyzeArchitecture(files:Map<string,string>, graph:Pick<Graph,'
   }
   const adjacency = new Map<string,Link[]>()
   for (const file of scripts) {
+    const source = files.get(file)!
     let ast:File
-    try { ast = parseSource(file, files.get(file)!) }
+    try { ast = parseSource(file, source) }
     catch { limits.add('Architecture skipped files with unsupported syntax'); continue }
     stats.modules++
-    const edges = links(file, ast, files, allowed.get(file))
+    const edges = links(file, ast, files, allowed.get(file), graph.resolution)
     stats.dependencies += edges.length
     adjacency.set(file, edges)
     const ownFeature = feature.exec(file)?.[1]
@@ -192,7 +192,7 @@ export function analyzeArchitecture(files:Map<string,string>, graph:Pick<Graph,'
       const target = feature.exec(to)
       if (isShared && (target || route.test(to))) {
         stats.boundaryCrossings++
-        report({file, line, related:[{file:to,line:1}], rule:'architecture.shared-import',
+        findings.push({file, line, related:[{file:to,line:1}], rule:'architecture.shared-import',
           severity:'warning', confidence:'medium', message:'Shared UI imports a feature or route module.',
           action:'Confirm the intended boundary. Pass feature data or callbacks from the caller, or move the specialized view into the feature.'})
       }
@@ -201,8 +201,8 @@ export function analyzeArchitecture(files:Map<string,string>, graph:Pick<Graph,'
     }
     if (views.length && !isShared && !route.test(file) && internals.size >= 2) {
       stats.featureFanout++
-      const [one,two] = internals.values()
-      report({...one, related:[two], rule:'architecture.feature-fanout', severity:'info', confidence:'medium',
+      const [one,...related] = internals.values()
+      findings.push({...one, related, rule:'architecture.feature-fanout', severity:'info', confidence:'medium',
         message:'A view module imports implementation paths in multiple other features.',
         action:'Check public entry points for these imports. Consider composing the features at a route or passing an explicit view model.'})
     }
@@ -210,28 +210,23 @@ export function analyzeArchitecture(files:Map<string,string>, graph:Pick<Graph,'
       if (!io || !jsx) continue
       if (isShared) {
         stats.sharedWithIO++
-        report({file,line:io,related:[{file,line:jsx}], rule:'architecture.shared-io',
+        findings.push({file,line:io,related:[{file,line:jsx}], rule:'architecture.shared-io',
           severity:'warning', confidence:'medium', message:'Shared UI accesses a network or storage API directly.',
           action:'Check whether the component can render in isolation. Move external access to a caller or adapter and pass values and callbacks.'})
       } else if (state) {
         stats.mixedComponents++
-        report({file,line:io,related:[{file,line:state},{file,line:jsx}],rule:'architecture.mixed-component',
+        findings.push({file,line:io,related:[{file,line:state},{file,line:jsx}],rule:'architecture.mixed-component',
           severity:'info', confidence:'medium', message:'One component owns local state, direct network or storage access, and JSX.',
           action:'Review request lifecycle and failure states. Extract a hook or loader if it makes the view easier to test independently.'})
       }
     }
   }
-  const traces = cycleTraces(adjacency)
-  stats.cycles = traces.length
-  if (traces.length > 500) limits.add('Architecture cycle inventory limited to 500 traces')
-  const cycles = traces.slice(0,500).map(trace => {
-    if (trace.length > 12) limits.add('Architecture cycle traces truncated to the first 12 import sites')
-    return trace.slice(0,12)
-  })
+  const cycles = cycleTraces(adjacency)
+  stats.cycles = cycles.length
   for (const [first,...related] of cycles) {
-    report({...first, related, rule:'architecture.cycle', severity:'warning', confidence:'high',
+    findings.push({...first, related, rule:'architecture.cycle', severity:'warning', confidence:'high',
       message:'Static imports or re-exports form a dependency cycle.',
       action:'Follow the import sites in order. Review barrel re-exports and move shared contracts into an independent module.'})
   }
-  return {stats, findings:finish(), limits:[...limits].sort(), cycles}
+  return {stats, findings, limits:[...limits].sort(), cycles}
 }

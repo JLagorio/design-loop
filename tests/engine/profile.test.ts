@@ -1,8 +1,10 @@
 import { strict as assert } from 'node:assert'
-import { linkSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, truncateSync, linkSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test, type TestContext } from 'node:test'
+import { createHash } from 'node:crypto'
+import { inputs } from '../../packages/profile/files.js'
 import { analyze } from '../../packages/discovery/index.js'
 import { profile } from '../../packages/profile/index.js'
 
@@ -98,13 +100,15 @@ test('excludes private, generated, hardlinked and symlinked inputs', t => {
   assert.doesNotMatch(JSON.stringify(after),/HIDDEN|credentials|private|secret/)
 })
 
-test('oversize and malformed metadata report partial evidence and preserve file counts', t => {
+test('large backend sources stay in the digest while malformed manifests report partial evidence', t => {
   const {put, read} = project(t)
   put('package.json','{"HIDDEN"')
   put('service.py','x'.repeat(1024*1024+1))
   const result = read()
   assert.equal(result.backend.Python,1)
-  assert.ok(result.limits.some(s => /size/i.test(s)))
+  assert.equal(result.limits.some(s => /size/i.test(s)),false)
+  put('service.py','x'.repeat(1024*1024)+'y')
+  assert.notEqual(read().digest,result.digest)
   assert.ok(result.limits.some(s => /manifest/i.test(s)))
   assert.doesNotMatch(JSON.stringify(result),/HIDDEN/)
 })
@@ -127,4 +131,71 @@ test('recognizes v4 inventory even when two packages share a story filename', t 
   const changed = read()
   assert.notEqual(changed.digest,digest)
   assert.deepEqual(changed.storybook.sourceWithoutIndex,['apps/a/Button.stories.tsx'])
+})
+
+test('all metadata is visited beyond the previous file, width and depth ceilings', t=>{
+  const {root,put}=project(t)
+  const read = ()=>profile(root,{nodes:[],edges:[]})
+  for (let i=0;i<5001;i++) put('services/worker'+i+'.go')
+  const deep = 'src/'.repeat(32)
+  put(deep+'package.json','{"dependencies":{"react":"latest"}}')
+  put(deep+'jsconfig.web-app.extra.json','{}')
+  const before = read()
+  assert.deepEqual(before.backend,{Go:5001})
+  assert.deepEqual(before.stack,['React'])
+  assert.ok(!before.limits.some(s=>/skipped|budget|size/i.test(s)))
+  put(deep+'jsconfig.web-app.extra.json','{"compilerOptions":{"baseUrl":"."}}')
+  assert.notEqual(read().digest,before.digest)
+})
+
+test('config variants and package manager metadata invalidate the profile independently', t=>{
+  const {root,put}=project(t)
+  const read = ()=>profile(root,{nodes:[],edges:[]})
+  let previous = read().digest
+  for (const name of ['tsconfig.json','jsconfig.json','tsconfig.test-ui.dev.json','jsconfig.test-ui.dev.json','packages/ui/package.json']) {
+    put(name,'{}')
+    const current = read().digest
+    assert.notEqual(current,previous,name)
+    previous = current
+  }
+})
+
+test('huge lockfiles and source documents stream their entire hash before later manifests', t=>{
+  const {root,put}=project(t)
+  const lock=put('package-lock.json')
+  truncateSync(lock,33*1024*1024)
+  const text='a'.repeat(3*65536+17)
+  put('README.md',text)
+  put('ui/package.json','{"padding":"'+ 'Z'.repeat(2*1024*1024)+'","dependencies":{"vite":"*"}}')
+  put('ui/jsconfig.ui.json','{}')
+  const read = ()=>profile(root,{nodes:[],edges:[]})
+  const first = read()
+  assert.deepEqual(first.stack,['Vite'])
+  assert.deepEqual(first.lockfiles,['package-lock.json'])
+  assert.deepEqual(first.limits,[])
+  appendFileSync(lock,'change')
+  const second=read()
+  assert.notEqual(second.digest,first.digest)
+  assert.deepEqual(second.limits,[])
+  const hashOnly = [...inputs(root,new Set(),(_file,name)=>name==='README.md')]
+  assert.equal(hashOnly.length,1)
+  assert.equal(hashOnly[0].data,undefined)
+  assert.equal(hashOnly[0].digest,createHash('sha256').update(text).digest('hex'))
+  const wanted=(file:string)=>file.endsWith('jsconfig.ui.json')
+  const selected=[...inputs(root,new Set(),wanted,wanted)]
+  assert.deepEqual(selected.map(s=>[s.file,s.data?.toString()]),[['ui/jsconfig.ui.json','{}']])
+})
+
+test('large Storybook inventories count late stories beyond 20,000 and 8 MiB', t=>{
+  const {root,put}=project(t)
+  const entries = Array.from({length:20001},(_,i)=>
+    '"story-'+i+'":{"id":"story-'+i+'","type":"story","importPath":"./Demo.stories.tsx"}')
+  put('Demo.stories.tsx','export const Demo={}')
+  put('storybook-static/index.json','{"v":5,"entries":{'+entries.join(',')+'}}'+' '.repeat(7*1024*1024))
+  const result = profile(root,{nodes:[],edges:[]})
+  assert.equal(result.storybook.state,'indexed')
+  assert.equal(result.stats.indexedStories,20001)
+  assert.equal(result.storybook.indexes[0].unmatched,0)
+  assert.deepEqual(result.storybook.sourceWithoutIndex,[])
+  assert.deepEqual(result.limits,[])
 })

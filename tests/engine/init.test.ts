@@ -59,7 +59,7 @@ test('installed init upgrades a two-note checkout into a usable offline baseline
   assert.equal(result.top[0].rule,'design.focus')
   assert.equal(result.saved.report,'.design-loop/reports/baseline.html')
   assert.equal(result.saved.state,'.design-loop/state.sqlite')
-  assert.equal(result.saved.files.length,22)
+  assert.equal(result.saved.files.length,30+result.areas.length)
   assert.deepEqual(result.saved.preserved.sort(),['DESIGN.md','PRODUCT.md'])
   assert.ok(result.stages.filter((s:any)=>s.state==='pending').length>=2)
   const {report,baseline,graph,profile,backlog,reviewPlan} = result.saved
@@ -168,6 +168,7 @@ test('stable product files refresh safely and a conflicting artifact cannot adva
   assert.equal(read('.design-loop/knowledge/previous.md'),'Prior learning')
   assert.equal(read('.design-loop/dispatch/prior/notes.md'),'Old review')
   assert.ok(second.updated.includes('reports/baseline.html'))
+  const dashboard = read(second.report)
   rmSync(path(first.graph))
   assert.equal((await initStatus(root)).state,'damaged')
   const restored = (await initialize(root)).saved!
@@ -178,7 +179,7 @@ test('stable product files refresh safely and a conflicting artifact cannot adva
   await assert.rejects(initialize(root),/Existing baseline differs/)
   assert.deepEqual(await history(root),before)
   assert.equal(read(first.graph),'owner override')
-  assert.equal(read(first.report),read(second.archive.report))
+  assert.equal(read(first.report),dashboard)
 })
 
 test('a redirected registry is refused before creating a database',async t=>{
@@ -209,5 +210,78 @@ test('legacy SQLite is read in place until the first persistent init, then copie
   await initialize(root)
   assert.deepEqual((await history(root)).runs.map(run=>run.engine),[pkg.version,'0.4.0'])
   assert.deepEqual(readFileSync(old),bytes)
+  assert.equal((await initStatus(root)).state,'current')
+})
+
+test('one-file batches connect the event to an alias, a native declaration, and a test without assuming the outcome',async t=>{
+  const {root,put,read}=rig(t)
+  put('.design-loop/config.toml','version = 1\n[analysis]\nmaxFiles = 1\nmaxBytes = 128')
+  put('tsconfig.json','{"compilerOptions":{"paths":{"@/*":["src/*"]}}}')
+  put('src/ui/Button.tsx','export function Button(props){return <button {...props}/>}')
+  put('src/api.ts',`import {invoke} from '@tauri-apps/api/core'
+    export function applyFilter(){ return invoke('apply_filter', {arg:'never-retain-this'}) }`)
+  put('src/pages/FilterPage.tsx',`import { Button } from '@/ui/Button'
+    import {applyFilter} from '@/api'
+    export function FilterPage(){return <Button onClick={applyFilter}/>}`)
+  put('src/pages/FilterPage.test.ts',"import {FilterPage} from './FilterPage'")
+  put('src-tauri/src/lib.rs',`// #[tauri::command] fn apply_filter(){}
+const DOC:&str = r#"
+#[tauri::command]
+fn apply_filter(){}
+"#;
+/* /* nested */
+#[tauri::command]
+fn apply_filter(){}
+*/
+#[tauri::command(async)]
+pub(crate) async fn apply_filter() {}`)
+  put('src-tauri/tests/example.rs','#[tauri::command]\nfn apply_filter(){}')
+  put('src-tauri/src/helper.rs','#[tauri::command(rename = "different")]\nfn apply_filter(){}')
+  const progress:number[]=[]
+  const first=await initialize(root,false,(_batch,total)=>progress.push(total))
+  assert.deepEqual(progress,[1,2,3,4])
+  const ledger=JSON.parse(read(first.saved!.coverage))
+  assert.equal(ledger.included.length,4)
+  assert.equal(ledger.resolution.aliases,2)
+  assert.equal(ledger.sourceDigest,first.sourceDigest)
+  assert.equal(ledger.included.filter((x:{area?:string})=>x.area).length,3)
+  assert.ok(ledger.productionAreas.every((x:{page:string})=>read('.design-loop/'+x.page).length))
+  const trace=first.workflow.traces.find(t=>t.file.endsWith('FilterPage.tsx'))!
+  assert.equal(trace.tests.length,1)
+  assert.equal(trace.writes.length,0)
+  assert.equal(trace.nativeCalls[0].command,'apply_filter')
+  assert.deepEqual(trace.nativeCalls[0].targets,[{file:'src-tauri/src/lib.rs',line:11}])
+  assert.ok(trace.components.some(c=>c.name==='Button' && c.shared))
+  assert.doesNotMatch(read(first.saved!.traces),/never-retain-this/)
+  assert.match(read('.design-loop/reports/current/WORKFLOWS.md'),/apply_filter/)
+  assert.equal((await initStatus(root)).state,'current')
+  put('tsconfig.json','{"compilerOptions":{"paths":{"@/*":["nothing/*"]}}}')
+  assert.equal((await initStatus(root)).state,'stale')
+  const next=await initialize(root)
+  assert.equal(next.sourceDigest,first.sourceDigest)
+  assert.notEqual(next.digest,first.digest)
+  assert.ok(next.workflow.traces.every(t=>!t.nativeCalls.length))
+})
+
+test('revisiting an earlier revision retains immutable archives and reports reappearance in the live dashboard',async t=>{
+  const {root,put,read}=rig(t)
+  const bad='.main:focus{outline:none}'
+  put('app.css',bad)
+  const a=await initialize(root)
+  const original=read(a.saved!.archive.report)
+  assert.ok(a.changes.counts.new)
+  put('app.css','.main:focus{outline:2px solid currentColor}')
+  const b=await initialize(root)
+  assert.ok(b.changes.counts.noLongerObserved)
+  put('app.css',bad)
+  const replay=await initialize(root)
+  assert.equal(replay.digest,a.digest)
+  assert.equal(read(replay.saved!.archive.report),original)
+  assert.ok(replay.changes.counts.reappeared)
+  assert.equal(JSON.parse(read(replay.saved!.recurrence)).previousDigest,b.digest)
+  assert.match(read(replay.saved!.report),/reappeared/)
+  const repeat=await initialize(root)
+  assert.equal(repeat.saved!.reused,true)
+  assert.deepEqual(repeat.changes,replay.changes)
   assert.equal((await initStatus(root)).state,'current')
 })

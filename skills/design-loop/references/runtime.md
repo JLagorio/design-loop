@@ -7,7 +7,7 @@ Use available Node 22.18+ on the 22 line or 24.11+ for the engine. Do not bootst
 ## Start and update a product
 
 1. Apply the [scope checks](discovery.md). When reading local state is permitted, use `status` and `recall TERM TERM` to find approved observations relevant to the task. Verify applicability before reuse.
-2. For init, follow [initialization](initialize.md). The installed `init` command writes the complete product map, application-wide coverage and diverse findings, plus one independent review plan. Use the stable report path and compare several areas before suggesting a targeted follow-up. Use `audit` for the read-only equivalent. When scope is narrower than the product root, stay within scope and inspect manually.
+2. For init, follow [initialization](initialize.md). The installed `init` command runs every source batch, saves the generated product map, coverage and backlog, and prepares one independent review plan. The `maxFiles` and `maxBytes` settings control individual batch size. The engine continues until the eligible queue is exhausted. Check unsupported or skipped inputs and parsing gaps. Then work through every production area in the host and write the source-checked account separately. Use `audit` for the read-only engine equivalent. When scope is narrower than the product root, stay within scope and inspect manually.
 3. For a refresh compare `status`, `history` and `drift` before saving. Use `init` to refresh the full baseline. A standalone `scan --write` only saves a source graph. `design` inspects style signals, `impact FILE` finds callers or consumers. Check coverage limits first. Keep tracked product code unchanged unless the user requested edits.
 4. For a read-only audit, verification or inquiry, omit all write and capture flags. `check` applies the static policy and returns 1 on a blocked check. A source fingerprint omits unscanned material. Independently exercise runtime claims and bind the actual artifacts for review.
 
@@ -19,7 +19,7 @@ Check each case, play status, incomplete accessibility results and warnings. An 
 
 ## Delegate and verify
 
-For consequential work split independent roles in parallel. For a read-only task, send separate isolated reviewers the goal, scope, artifact, scenarios and constraints directly. Keep evidence in chat. For persistent work, follow the [review formats](../../../docs/reviews.md) and use `review --input REL_PLAN --write` to produce the packets.
+For consequential work split independent roles in parallel. For a read-only task, send separate isolated reviewers the goal, scope, artifact, scenarios and constraints directly. Keep evidence in chat. For persistent init, follow the [application sample procedure](initialize.md#4-review-independently). For other persistent work, follow the [review formats](../../../docs/reviews.md) and use `review --input REL_PLAN --write` to produce the packets.
 
 - Use actual session or participant IDs. The host launches and assigns the reviewers. Each gets only its own packet, relevant files and reset instructions. Withhold conclusions. Never populate results on a reviewer's behalf.
 - The same command collects the completed results. Exit 1 is expected for pending, blocked, rework or escalated checks. Preserve evidence, repeat with a new review ID after a fix and stop after two unsuccessful repairs. If verified, check any required [owner decision](verification.md) separately.

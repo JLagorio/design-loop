@@ -1,4 +1,4 @@
-import { boundedFindings } from '../discovery/findings.js'
+import { detached, fingerprint } from './fingerprint.js'
 import { isHtmlShell, scan } from '../discovery/source.js'
 import { cssBlocks, jsxBlocks, type Block, type Finding, type Report, type Site, type Style } from './collect.js'
 import { alias, color, contrast, effective } from './color.js'
@@ -16,35 +16,45 @@ const inc = (map: Map<string, number>, key: string) => map.set(key, (map.get(key
 function safeValue(value: string) {
   if (value.length > 100) return null
   return color(value) || alias.test(value) || length.test(value) || /^-?\d{1,4}(?:\.\d{1,4})?%?$/.test(value)
-    ? value : null
+    ? detached(value) : null
 }
 
-function inventory(blocks: Block[]) {
+function inventory() {
   const tokens: Token[] = []
   const uses = new Map<string, number>()
   const globals = new Map<string, string>()
   const seen = new Map<string, string | null>()
-  for (const block of blocks) {
+  const focusVisible = new Set<string>()
+  function collect(block: Block) {
+    if (block.topLevel && block.selector?.includes(':focus-visible') && alternate(effective(block)))
+      focusVisible.add(focusKey(block))
     for (const { prop, value, file, line } of block.styles) {
       if (tokenName.test(prop)) {
-        tokens.push({ name: prop, value: safeValue(value), uses: 0, file, line })
-        if (!seen.has(prop)) seen.set(prop, value)
-        if (seen.get(prop) !== value) seen.set(prop, null)
-        if (block.topLevel && (block.selector === ':root' || block.selector === 'html')) globals.set(prop, value)
+        const name = detached(prop)
+        const literal = safeValue(value)
+        tokens.push({ name, value: literal, uses: 0, file, line })
+        if (!seen.has(name)) seen.set(name, literal)
+        if (seen.get(name) !== literal) seen.set(name, null)
+        if (literal && block.topLevel && (block.selector === ':root' || block.selector === 'html')) globals.set(name, literal)
       }
       if (!value.includes('var(') || /["']|url\(/i.test(value)) continue
-      for (const match of value.matchAll(/\bvar\(\s*(--[\w-]{1,96})\s*[,)]/g)) inc(uses, match[1])
+      for (const match of value.matchAll(/\bvar\(\s*(--[\w-]{1,96})\s*[,)]/g)) inc(uses, detached(match[1]))
     }
   }
-  for (const token of tokens) token.uses = uses.get(token.name) ?? 0
-  const namedColors = new Map<string, string>()
-  for (const [name, value] of globals) {
-    // A themed override anywhere makes global substitution ambiguous.
-    if (seen.get(name) === null) { globals.delete(name); continue }
-    const hex = color(value)
-    if (hex && !namedColors.has(hex)) namedColors.set(hex, name)
+  function finish() {
+    for (const token of tokens) token.uses = uses.get(token.name) ?? 0
+    const namedColors = new Map<string, string>()
+    for (const [name, value] of globals) {
+      // A themed override anywhere makes global substitution ambiguous.
+      if (seen.get(name) === null) { globals.delete(name); continue }
+      const hex = color(value)
+      if (hex && !namedColors.has(hex)) namedColors.set(hex, name)
+    }
+    uses.clear()
+    seen.clear()
+    return { tokens, globals, namedColors, focusVisible }
   }
-  return { tokens, globals, namedColors }
+  return { collect, finish }
 }
 
 function sample(samples: Map<string, Sample>, value: string, style: Style) {
@@ -129,57 +139,57 @@ function alternate(styles: Map<string, Style>) {
 }
 
 function focusKey(block: Block) {
-  return block.file + '\0' + block.selector?.replace(/:focus-visible\b/g, ':focus')
+  return fingerprint([block.file, block.selector?.replace(/:focus-visible\b/g, ':focus')])
 }
 
-function inspect(blocks: Block[], report: Report) {
-  const { tokens, globals, namedColors } = inventory(blocks)
+function inspect(observed: ReturnType<typeof inventory>, report: Report) {
+  const { tokens, globals, namedColors, focusVisible } = observed.finish()
   const scales: Samples = { color: new Map(), spacing: new Map(), fontSize: new Map(), radius: new Map() }
-  const focusVisible = new Set<string>()
-  const duplicates = new Map<string, Block>()
-  for (const block of blocks) {
-    if (block.topLevel && block.selector?.includes(':focus-visible') && alternate(effective(block)))
-      focusVisible.add(focusKey(block))
-  }
-  for (const block of blocks) {
+  const duplicates = new Map<string, Site & { selector: string }>()
+  function check(block: Block) {
     const styles = effective(block)
     for (const style of block.styles) record(style, scales, namedColors, report)
     contrast(block, styles, globals, report)
     const sel = block.selector
-    if (!sel) continue
+    if (!sel) return
     if (/:focus(?:-visible)?(?![\w-])/.test(sel) && !/:not\(\s*:focus/.test(sel)) {
       const removed = removedIndicator(styles, 'outline')
       if (removed && !alternate(styles) && !(block.topLevel && focusVisible.has(focusKey(block))))
         report(removed, 'focus', 'Outline removed on focus. Check for a visible keyboard focus indicator.')
     }
     if (!block.topLevel || new Set(block.styles.map(x => x.prop)).size < 4 ||
-        block.styles.some(x => x.prop.startsWith('--'))) continue
-    const key = JSON.stringify(block.styles.map(x => [x.prop, x.value, !!x.important]))
+        block.styles.some(x => x.prop.startsWith('--'))) return
+    const key = fingerprint(block.styles.map(x => [x.prop, x.value, !!x.important]))
+    const selector = fingerprint(sel)
     const first = duplicates.get(key)
-    if (!first) duplicates.set(key, block)
-    else if (first.selector !== sel) report(block, 'duplicate-style', 'Same ordered declarations as ' +
+    if (!first) duplicates.set(key, { selector, file: block.file, line: block.line })
+    else if (first.selector !== selector) report(block, 'duplicate-style', 'Same ordered declarations as ' +
       first.file + ' line ' + first.line + '. Check whether both styles serve the same purpose.', 'info')
   }
-  drift(scales.spacing, 'spacing-drift', report)
-  drift(scales.fontSize, 'type-drift', report)
-  drift(scales.radius, 'radius-drift', report)
-  return { tokens, scales }
+  function finish() {
+    drift(scales.spacing, 'spacing-drift', report)
+    drift(scales.fontSize, 'type-drift', report)
+    drift(scales.radius, 'radius-drift', report)
+    return { tokens, scales }
+  }
+  return { check, finish }
 }
 
-export function auditDesign(root: string, opts: { maxFiles?: number, maxBytes?: number } = {}) {
-  const { files, limits: skipped, sourceDigest } = scan(root, opts)
+export function auditDesign(root: string, opts: { maxFiles?: number, maxBytes?: number } = {}, prepared = scan(root, opts)) {
+  const { files, limits: skipped, sourceDigest } = prepared
   const limits = new Set(skipped)
-  const findings = boundedFindings<Finding>(1000,limits,'Finding budget reached (1000)')
-  const blocks: Block[] = []
+  const findings: Finding[] = []
+  // Discover all tokens and focus alternatives first. Revisit styled files
+  // against that global inventory without keeping source blocks across batches.
+  const observed = inventory()
+  const styled: string[] = []
   const stats = { files: files.size, css: 0, jsx: 0, skipped: 0 }
   const report: Report = ({ file, line }, rule, message, severity = 'warning') => {
-    findings.add({ file, line, rule: 'design.' + rule, severity, message })
+    findings.push({ file, line, rule: 'design.' + rule, severity, message })
   }
-  let declarations = 0, failures = 0
   const add = (block: Block) => {
-    declarations += block.styles.length
-    if (declarations <= 100_000 && blocks.length < 25_000) blocks.push(block)
-    else limits.add('Style budget reached (25000 blocks or 100000 declarations)')
+    observed.collect(block)
+    if (styled.at(-1) !== block.file) styled.push(block.file)
   }
   for (const [file, text] of files) {
     try {
@@ -196,21 +206,23 @@ export function auditDesign(root: string, opts: { maxFiles?: number, maxBytes?: 
       }
     } catch {
       stats.skipped++
-      if (++failures <= 20) limits.add('Could not parse ' + file)
-      else limits.add('Additional source parsing failures')
+      limits.add('Could not parse ' + file)
     }
   }
   if (!stats.css && !stats.jsx) limits.add('No analyzable CSS or JSX source')
-  const { tokens, scales } = inspect(blocks, report)
-  const list = (map: Map<string, Sample>) => {
-    if (map.size > 200) limits.add('Scale inventory limited to 200 values per category')
-    return [...map.values()].sort((a, b) => b.count - a.count || bySite(a, b) || compare(a.value, b.value)).slice(0, 200)
+  const inspection = inspect(observed, report)
+  for (const file of styled) {
+    const text = files.get(file)!
+    if (/\.css$/i.test(file)) cssBlocks(file, text, inspection.check)
+    else jsxBlocks(file, text, inspection.check, () => {})
   }
-  if (tokens.length > 2000) limits.add('Token inventory limited to 2000 declarations')
+  const { tokens, scales } = inspection.finish()
+  const list = (map: Map<string, Sample>) =>
+    [...map.values()].sort((a, b) => b.count - a.count || bySite(a, b) || compare(a.value, b.value))
   return {
-    sourceDigest, stats, tokens: tokens.sort(bySite).slice(0, 2000),
+    sourceDigest, stats, tokens: tokens.sort(bySite),
     scales: { color: list(scales.color), spacing: list(scales.spacing), fontSize: list(scales.fontSize), radius: list(scales.radius) },
-    findings: findings.finish().sort((a, b) => bySite(a, b) || compare(a.rule, b.rule)),
+    findings: findings.sort((a, b) => bySite(a, b) || compare(a.rule, b.rule)),
     limits: [...limits].sort()
   }
 }

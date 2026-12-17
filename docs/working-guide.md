@@ -39,14 +39,24 @@ Use the native skill syntax from the [quick start](../README.md). The rest of ea
 
 The work runs during agent sessions. There is no background watcher. The host reads the instructions and invokes the installed engine directly. [Init](init.md) requires the engine and shows the returned report path. You do not run a second workflow CLI. If independent agents are unavailable, the plugin should prepare a reproducible packet for another reviewer and show review as pending. The author cannot certify their own result.
 
+## Check your first baseline
+
+Ask the installed skill to “Initialize this workspace, including the shared packages. Show coverage by area, the biggest design and architecture issues, and anything the reviewers couldn't verify.” Use the approved common root of the packages you want to include.
+
+1. Compare eligible, scanned and omitted files in `.design-loop/audits/coverage.json`. The engine continues through all batches. The default 256 files or 8 MiB sets the size of one batch. Larger files run individually.
+2. Open `.design-loop/reports/baseline.html` and `.design-loop/reports/current/PRODUCT.md`. Follow links to at least two different production areas and a shared component. Check [area coverage](area-coverage.md) if a screen is missing.
+3. Pick a user action and follow its [workflow trace](workflow-traces.md). Ask an independent reviewer to verify the rendered outcome, failure path and test assertions. The 32-file review sample can leave other areas unverified.
+4. After the next change, run init again. Check [finding history](recurrence.md) to see which observations persist or reappear. Confirm any apparent fix in the product.
+
 ## Where things live
 
 | Under the product's `.design-loop/` | Purpose |
 | --- | --- |
 | `PRODUCT.md` and `DESIGN.md` | Compact current facts, source links, constraints and unknowns. Existing canonical docs can stay where they are. |
 | `DOMAIN.md`, `ARCHITECTURE.md`, `NAVIGATION.md`, `WORKFLOWS.md` | Domain vocabulary, dependencies, route evidence and workflow checks from init. |
-| `intelligence/`, `design-system/`, `storybook/` | [Eleven registries](registries.md) for source, design and gallery coverage. |
-| `audits/`, `backlog/`, `reports/baseline.html` | [Coverage and findings](init.md#local-evidence) with the current offline report. |
+| `reports/current/*.md`, `areas/*.md` | All six generated notes and one linked summary per production area. Keep owner edits in the root notes. |
+| `intelligence/`, `design-system/`, `storybook/` | [Registries](registries.md) for source, design and gallery coverage plus `intelligence/workflow-traces.json`. |
+| `audits/`, `backlog/`, `reports/baseline.html` | [Coverage and findings](init.md#local-evidence), `backlog/recurrence.json` and the current offline report. |
 | `features/<id>/` | Working notes, task scenarios, prototype or reference files and artifacts. |
 | `reviews/`, `decisions/` | Evidence, review identity and explicit owner decisions bound to the reviewed material. |
 | `knowledge/`, `retired/` | Reusable candidates and withdrawal markers. Only accepted, current lessons are eligible for recall. |

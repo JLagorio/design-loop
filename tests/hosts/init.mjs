@@ -22,6 +22,7 @@ export function Checkout() {
   writeFileSync(join(app,'src/features/history/History.css'),'.history:focus { outline: none }')
   const records = join(app, '.design-loop')
   mkdirSync(records)
+  writeFileSync(join(records,'config.toml'),'version = 1\n[analysis]\nmaxFiles = 1\nmaxBytes = 128\n')
   const notes = {'PRODUCT.md':'# Existing product decisions\n', 'DESIGN.md':'# Existing design decisions\n'}
   for (const [file, text] of Object.entries(notes)) writeFileSync(join(records, file), text)
 
@@ -31,6 +32,14 @@ export function Checkout() {
   assert.equal(result.engine, manifest.version)
   assert.ok(result.stats.components.reuseCandidates > 0, 'Expected a reuse candidate in Checkout')
   assert.ok(result.findings.some(f => f.rule && f.file === 'Checkout.tsx'), 'Missing Checkout finding')
+  assert.equal(result.coverageDetail.batches.length,3)
+  assert.equal(result.coverageDetail.scannedFiles,3)
+  assert.ok(result.coverageDetail.batches.some(b=>b.oversized))
+  assert.equal(result.saved.files.length,30+result.areas.length)
+  const survey = JSON.parse(execFileSync(process.execPath,[engine,'survey','--root',app,'--json'],{encoding:'utf8',timeout:30000}))
+  assert.equal(survey.state,'current')
+  assert.equal(survey.counts.pending,result.areas.length)
+  assert.equal(survey.counts['source-checked'],0)
   const report = result.saved.report
   assert.equal(report,'.design-loop/reports/baseline.html')
   assert.ok(new Set(result.top.map(f=>f.area)).size >= 2)
@@ -39,7 +48,8 @@ export function Checkout() {
     ...['application-graph','component-registry','route-registry','dependency-map'].map(name=>'intelligence/'+name+'.json'),
     ...['tokens','components','patterns','inconsistencies'].map(name=>'design-system/'+name+'.json'),
     ...['inventory','coverage','gaps'].map(name=>'storybook/'+name+'.json'),
-    'state.sqlite','reports/baseline.html'
+    'state.sqlite','reports/baseline.html','reports/current/PRODUCT.md','reports/current/WORKFLOWS.md',
+    'intelligence/workflow-traces.json','backlog/recurrence.json'
   ]
   for (const path of expected) assert.ok(statSync(join(records,path)).size>0,path)
   for (const folder of ['audits','reviews','decisions','knowledge','backlog'])
@@ -48,7 +58,7 @@ export function Checkout() {
   assert.ok(!isAbsolute(report) && !report.split(/[\\/]/).includes('..'), 'Expected a project-relative report')
   assert.match(readFileSync(join(app, report), 'utf8'), /<html\b/i)
   for (const [file, text] of Object.entries(notes)) assert.equal(readFileSync(join(records, file), 'utf8'), text)
-  console.log('PASS · Installed init verified 24 product map paths, distinct areas, custom control and existing notes')
+  console.log('PASS · Installed init verified cross-batch product maps, distinct areas, custom control and existing notes')
 } finally {
   rmSync(app, {recursive:true, force:true})
 }

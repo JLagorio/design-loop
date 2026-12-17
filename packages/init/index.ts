@@ -3,7 +3,12 @@ import pkg from '../../package.json' with { type:'json' }
 import { policy } from '../core/config.js'
 import { scanProduct, type Snapshot } from '../core/index.js'
 import { example } from '../discovery/examples.js'
-import { scan } from '../discovery/source.js'
+import { resolutionDigest } from '../discovery/resolution.js'
+import { readRecurrence } from '../store/index.js'
+import { compareFindings } from './recurrence.js'
+import { linkNativeCommands } from './native.js'
+import { traceWorkflows } from './traces.js'
+import { scan, type ScanOptions } from '../discovery/source.js'
 import { profile } from '../profile/index.js'
 import { analyzeComponents } from '../frontend/components.js'
 import { analyzeArchitecture } from '../frontend/architecture.js'
@@ -12,7 +17,7 @@ import { coordinate } from '../reviews/index.js'
 import { Records } from '../../skills/design-loop/scripts/records.mjs'
 import { planBreadth } from './breadth.js'
 import { registries } from './registries.js'
-import { notes } from './notes.js'
+import { notes, areaNotes, areaNotePath } from './notes.js'
 import { renderBaseline } from './report.js'
 import { persist, baselineStatus } from './persistence.js'
 import type { Baseline, Finding } from './types.js'
@@ -41,12 +46,12 @@ function rank(f:Finding) {
   return (example.test(f.file) ? 300 : 0) + ({error:0,warning:100,info:200}[f.severity]) + (index === -1 ? 50 : index)
 }
 
-function fingerprint(settings:ReturnType<typeof policy>, sources:ReturnType<typeof scan>, project:ReturnType<typeof profile>) {
-  return createHash('sha256').update(JSON.stringify([pkg.version, settings, sources.sourceDigest, sources.limits, sources.coverage, project.digest, project.limits])).digest('hex')
+function fingerprint(settings:ReturnType<typeof policy>, sources:ReturnType<typeof scan>, project:ReturnType<typeof profile>, resolution:string) {
+  return createHash('sha256').update(JSON.stringify([pkg.version, settings, sources.sourceDigest, sources.limits, sources.coverage, project.digest, project.limits, resolution])).digest('hex')
 }
 function current(root:string) {
   const settings = policy(root)
-  return fingerprint(settings,scan(root,settings),profile(root,{nodes:[],edges:[]}))
+  return fingerprint(settings,scan(root,settings),profile(root,{nodes:[],edges:[]}),resolutionDigest(root))
 }
 export const initStatus = (root:string) => baselineStatus(root,()=>current(root))
 
@@ -71,13 +76,15 @@ export async function dispatchInit(root:string, author?:string, engineering?:str
   return coordinate(root,{plan:{...template,author,reviewers:{engineering,design}},write:true})
 }
 
-export async function initialize(root:string, readOnly = false) {
+export async function initialize(root:string, readOnly = false, onBatch?:ScanOptions['onBatch']) {
   const settings = policy(root)
-  const snapshot = scanProduct(root)
-  const sources = scan(root,settings)
+  const sources = scan(root,{...settings,onBatch})
+  const snapshot = scanProduct(root,sources)
   if (snapshot.sourceDigest !== sources.sourceDigest) throw Error('Sources changed during init. Retry on a stable revision.')
   const project = profile(root,snapshot)
-  const digest = fingerprint(settings,sources,project)
+  const digest = fingerprint(settings,sources,project,snapshot.resolution?.digest ?? resolutionDigest(root))
+  const workflow = traceWorkflows(sources.files,snapshot)
+  linkNativeCommands(root,workflow)
   const components = analyzeComponents(sources.files,snapshot)
   const styles = analyzeStyles(sources.files,snapshot)
   const architecture = analyzeArchitecture(sources.files,snapshot)
@@ -93,7 +100,7 @@ export async function initialize(root:string, readOnly = false) {
   const counts = {...original,findings:findings.length}
   const c = components.stats, s = styles.stats, a = architecture.stats, p = project.stats
   const incomplete = snapshot.findings.some(f=>f.rule.startsWith('unsupported-'))
-  const limits = [...new Set([...snapshot.limits,...project.limits,...components.limits,...styles.limits,...architecture.limits,...breadth.limits,
+  const limits = [...new Set([...snapshot.limits,...project.limits,...components.limits,...styles.limits,...architecture.limits,...workflow.limits,
     ...(!s.cssFiles && !s.jsxFiles ? ['No production CSS or JSX was analyzed. A manual design assessment is required.'] : []),
     ...(!counts.files ? ['No supported UI sources. Confirm the product root or perform a manual stack review.'] : []),
     ...(incomplete ? ['Unparsed sources reduce coverage.'] : [])])].sort()
@@ -105,6 +112,15 @@ export async function initialize(root:string, readOnly = false) {
     qty(areas.length,'production area')+' · '+qty(areas.filter(a=>a.reviewFiles.length).length,'area')+' in the review sample. Check the coverage inventory for omissions.')
   staticStep('Product map',counts.files+p.backendFiles+p.packages,project.limits,
     [qty(p.packages,'manifest'),qty(p.backendFiles,'backend file'),qty(counts.files,'source file')].join(', ')+'. '+(stack.join(', ') || 'No framework identified.'))
+  const w = workflow.stats
+  staticStep('Workflow traces',w.traces,workflow.limits,
+    w.traces+' entry modules · '+w.withEvents+' with events · '+w.withWrites+' with supported writes · '+w.withTests+' with test references. Runtime behavior and test outcomes are unverified.')
+  if (workflow.nativeCalls.length) {
+    const calls=workflow.nativeCalls
+    const unique=calls.filter(c=>c.targets?.length===1).length
+    staticStep('Desktop commands',calls.length,unique<calls.length?['unresolved']:workflow.limits,
+      unique+' of '+calls.length+' native call sites match one Rust declaration by name. Command registration, branch selection and persistence remain unverified.')
+  }
   staticStep('Component reuse',s.jsxFiles,components.limits,
     [qty(c.sharedControls,'shared control'),qty(c.styledNativeControls,'styled native control'),
       qty(c.reuseCandidates,'reuse candidate'),qty(c.repeatedPatterns,'repeated pattern')].join(', ')+'.')
@@ -118,32 +134,50 @@ export async function initialize(root:string, readOnly = false) {
     qty(counts.tokens,'token')+'. '+qty(findings.filter(f=>f.category==='design').length,'design finding')+'. Check actual focus, contrast and layout in the product.')
   staticStep('Storybook inventory',storybook.state==='not-detected' ? 0 : 1,storybook.state==='invalid-index' ? ['index'] : [],
     storybook.state+' · '+qty(p.sourceStories,'source story','source stories')+', '+p.indexedStories+' indexed, '+qty(p.unlinkedComponents,'component')+' without an observed link. Build freshness unknown.')
-  stages.push({name:'Rendered experience',state:'pending',detail:'Compare distinct screens at narrow and wide widths, including keyboard use, loading, failure and recovery.'},
+  stages.push({name:'Product investigation',state:'pending',detail:'Use survey to check source-backed host notes across '+areas.length+' production areas.'},
+    {name:'Rendered experience',state:'pending',detail:'Compare distinct screens at narrow and wide widths, including keyboard use, loading, failure and recovery.'},
     {name:'Independent review',state:'pending',detail:'Assign separate design and engineering reviewers. Use status for subsequent review results.'})
   const next = !counts.files || !(s.cssFiles+s.jsxFiles) ? 'Confirm the application root and manually inspect unsupported UI sources.' :
     coverageDetail.skippedFiles || !coverageDetail.enumerationComplete ? 'Review omissions in the coverage inventory before drawing conclusions about reuse or architecture.' :
     top.length ? top[0].file+':'+top[0].line+' · '+top[0].action : 'Compare representative user journeys in an approved preview at narrow and wide widths.'
-  const data:Baseline = {version:1,engine:pkg.version,digest,sourceDigest:snapshot.sourceDigest,counts,areas,coverageDetail,
+  const data:Baseline = {version:1,engine:pkg.version,digest,sourceDigest:snapshot.sourceDigest,counts,areas,coverageDetail,workflow,
     stats:{components:c,styles:s,architecture:a,profile:p},stack,appRoots,backend,storybook,stages,findings,limits,next}
   const review = plan(data,breadth)
   const coverage = !counts.files || !(s.cssFiles+s.jsxFiles) ? 'unsupported' : limits.length ? 'partial' : 'scanned'
-  const result = {...data,coverage,coverageDetail,areas,top,reviewId:review.id,readOnly}
-  if (readOnly) return {...result,saved:null}
-  if (current(root) !== digest) throw Error('Product changed during init. Retry on a stable revision.')
+  const previous = await readRecurrence(root)
+  const {history,report:changes} = compareFindings(data,sources.files,previous)
+  const result = {...data,workflow,changes,coverage,coverageDetail,areas,top,reviewId:review.id,readOnly}
+  const verify = () => {
+    if (current(root) !== digest) throw Error('Product changed during init. Retry on a stable revision.')
+  }
+  if (readOnly) { verify(); return {...result,saved:null} }
   const {nodes,edges,tokens,scales} = snapshot
   const outputs:Record<string,string> = notes(data,snapshot,project,sources.files)
+  // Root notes can belong to the owner. Keep a complete, current linked edition as well.
+  for (const [name,body] of Object.entries(outputs)) {
+    outputs['reports/current/'+name] = body.replace(/\]\((?=(?:\.\.|areas|audits|backlog|design-system|intelligence|reports|storybook)\/)/g,'](../../')
+  }
+  Object.assign(outputs,areaNotes(data,snapshot,project,sources.files))
+  outputs['intelligence/workflow-traces.json'] = JSON.stringify({...workflow,digest},null,2)+'\n'
+  outputs['backlog/recurrence.json'] = JSON.stringify(changes,null,2)+'\n'
   for (const [name,body] of Object.entries(registries(data,snapshot,project,sources.files))) {
     outputs[name] = JSON.stringify(body,null,2)+'\n'
   }
+  const unparsed = new Set(snapshot.findings.filter(f=>f.rule.startsWith('unsupported-')).map(f=>f.file))
+  const {targets:_targets,...resolution} = snapshot.resolution ?? {targets:{}}
   outputs['audits/coverage.json'] = JSON.stringify({
-    version:1,engine:pkg.version,digest,coverage,...coverageDetail,productionAreas:areas,limits,
-    reviewSample:{files:review.files,areas:areas.filter(a=>a.reviewFiles.length).map(a=>a.id),verification:'pending'}
+    version:1,engine:pkg.version,digest,sourceDigest:snapshot.sourceDigest,coverage,...coverageDetail,productionAreas:areas.map(a=>({...a,page:areaNotePath(a.id)})),limits,
+    resolution,omitted:sources.omitted,
+    included:sources.included.map(item=>({...item,area:breadth.areaByFile.get(item.file),status:unparsed.has(item.file)?'unsupported-syntax':
+      /\.(vue|svelte|html)$/i.test(item.file)?'limited-markup':'indexed'})),
+    reviewSample:{limits:breadth.limits,files:review.files,areas:areas.filter(a=>a.reviewFiles.length).map(a=>a.id),verification:'pending'}
   },null,2)+'\n'
+  verify()
   const saved = await persist(root,snapshot,digest,{
     report:renderBaseline(data),baseline:JSON.stringify(data),
     graph:JSON.stringify({digest,nodes,edges,tokens,scales,cycles:architecture.cycles}),
     profile:JSON.stringify(project),backlog:JSON.stringify({digest,top,findings}),reviewPlan:JSON.stringify(review)
-  },outputs)
+  },outputs,{dashboard:renderBaseline({...data,changes}),history,expected:previous?.digest})
   return {...result,saved}
 }
 
@@ -154,6 +188,7 @@ function qty(n:number, one:string, many = one + 's') {
 export function describe(data:Awaited<ReturnType<typeof initialize>>) {
   const c = data.counts
   const scope = data.coverageDetail
+  const changes = data.changes.counts
   const severe = data.findings.filter(f=>f.severity==='error' && !data.top.includes(f)).length
   const skipped = scope.areas.filter(a=>a.skippedFiles).sort((a,b)=>b.skippedFiles-a.skippedFiles)
   return [
@@ -161,6 +196,8 @@ export function describe(data:Awaited<ReturnType<typeof initialize>>) {
     [qty(c.files,'source'),qty(c.components,'component'),qty(c.stories,'story','stories'),qty(c.tokens,'token'),qty(c.findings,'finding')].join(' · '),
     'Source coverage · '+scope.scannedFiles+' of '+scope.eligibleFiles+' eligible files indexed · '+qty(scope.skippedFiles,'file')+' omitted'+
       (scope.enumerationComplete ? '' : ' · directory enumeration incomplete'),
+    'Batches · '+(scope.batches?.length ?? 0)+' · '+(scope.batches?.filter(b=>b.oversized).length ?? 0)+' oversized files scanned individually',
+    'Findings · '+data.changes.mode+' · '+changes.new+' new · '+changes.persisting+' persisting · '+changes.noLongerObserved+' absent · '+changes.reappeared+' reappeared · '+changes.unknown+' unknown',
     'Area sample · '+(data.areas.filter(a=>a.reviewFiles.length).slice(0,12).map(a=>a.id+' ('+a.findings+')').join(', ') || 'No production areas sampled'),
     ...skipped.slice(0,6).map(a=>'Partial · '+a.area+' · '+a.scannedFiles+' of '+a.eligibleFiles+' files'),
     ...(scope.skippedFiles || !scope.enumerationComplete ? ['Incomplete coverage. Zero matches cannot establish absence across the application.'] : []),
@@ -173,6 +210,9 @@ export function describe(data:Awaited<ReturnType<typeof initialize>>) {
     ...(data.saved ? [(data.saved.reused?'Reused':'Saved')+' report · '+data.saved.report,
       'Product map · '+qty(data.saved.files.length,'file')+' and '+data.saved.state+
         (data.saved.preserved.length ? ' · Preserved owner notes '+data.saved.preserved.join(', ') : ''),
+      'Current notes · '+data.saved.notes+' · '+data.areas.length+' area pages',
+      'Static baseline saved. Run survey for pending product investigation. Independent review and rendered checks are separate.',
+      'Workflow traces · '+data.saved.traces,'Finding history · '+data.saved.recurrence,
       'Coverage · '+data.saved.coverage,'Baseline · '+data.saved.baseline,'Inventory · '+data.saved.graph,'Profile · '+data.saved.profile,
       'Backlog · '+data.saved.backlog,'Review plan · '+data.saved.reviewPlan,'Review ID · '+data.reviewId] : ['Read only · No files written.'])
   ].join('\n')

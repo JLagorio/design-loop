@@ -26,7 +26,7 @@ const packages = new Map(Object.entries({
   '@tauri-apps/api':'Tauri',electron:'Electron',expo:'Expo',storybook:'Storybook', '@playwright/test':'Playwright',
 }))
 const docsName = /^(?:readme|design|product|architecture|design-system|contributing|accessibility|style-guide|agents)\.mdx?$/i
-const configName = /^(?:pnpm-workspace\.yaml|tsconfig(?:\.\w+)?\.json|tauri\.conf\.json|components\.json|(?:vite|tailwind|postcss|next|nuxt|svelte|astro)\.config\.[cm]?[jt]s)$/i
+const configName = /^(?:pnpm-workspace\.yaml|(?:ts|js)config(?:\.[^/]+)?\.json|tauri\.conf\.json|components\.json|(?:vite|tailwind|postcss|next|nuxt|svelte|astro)\.config\.[cm]?[jt]s)$/i
 const language = (name:string) => languages.get(posix.extname(name).toLowerCase())
 const sorted = (set:Set<string>) => [...set].sort()
 
@@ -59,8 +59,8 @@ export function profile(root:string, graph:Pick<Graph,'nodes'|'edges'>) {
   const hash = createHash('sha256')
   const wanted = (file:string,name:string) => !!language(name) || projects.has(name) || locks.has(name) ||
     configName.test(name) || docsName.test(name) || isConfig.test(file) || isStory.test(file) || isIndex.test(file)
-  for (const {file,name,data} of inputs(root,limits,wanted)) {
-    const digest = data ? createHash('sha256').update(data).digest('hex') : ''
+  const parse = (file:string,name:string) => name==='package.json' || isIndex.test(file)
+  for (const {file,name,data,digest} of inputs(root,limits,wanted,parse)) {
     hash.update(JSON.stringify([file,digest]) + '\n')
     const lang = language(name)
     if (lang) backend[lang] = (backend[lang] ?? 0) + 1
@@ -80,7 +80,7 @@ export function profile(root:string, graph:Pick<Graph,'nodes'|'edges'>) {
     if (isStory.test(file)) storyFiles.push(file)
   }
   const backendFiles = Object.values(backend).reduce((sum,n) => sum+n,0)
-  if (backendFiles) limits.add('Backend files fingerprinted only. Language counts do not establish architecture or behavior.')
+  if (backendFiles) limits.add('Backend files are fingerprinted. Language counts and possible command declarations do not establish runtime behavior.')
   const {storybook,stats} = coverage(graph,configFiles,storyFiles,builds,stack.has('Storybook'),limits)
   if (storybook.state !== 'not-detected') stack.add('Storybook')
   return {digest:hash.digest('hex'), stack:sorted(stack), limits:sorted(limits), appRoots:sorted(roots),

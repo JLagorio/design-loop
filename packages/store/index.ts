@@ -2,6 +2,7 @@ import { chmodSync, linkSync, mkdtempSync, rmSync, closeSync, fstatSync, lstatSy
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Snapshot } from '../core/index.js'
+import type { RecurrenceHistory } from '../init/recurrence.js'
 import { render } from './report.js'
 
 const folder = '.design-loop/cache'
@@ -110,6 +111,11 @@ export async function save(root: string, data: Snapshot) {
     db.exec('BEGIN EXCLUSIVE')
     const run = Number(db.prepare('INSERT INTO runs VALUES(NULL,?,?,?,?,?,?)').run(recorded,data.engine,
       data.sourceDigest,JSON.stringify(data.counts),JSON.stringify(data.gate),JSON.stringify(data.limits)).lastInsertRowid)
+    // Keep the v1 runs schema and the source-only digest intact on upgrades.
+    if (data.resolution) {
+      db.exec('CREATE TABLE IF NOT EXISTS graph_resolutions (run INTEGER PRIMARY KEY REFERENCES runs, digest TEXT NOT NULL)')
+      db.prepare('INSERT INTO graph_resolutions VALUES(?,?)').run(run,data.resolution.digest)
+    }
     const node = db.prepare('INSERT INTO nodes VALUES(?,?,?,?,?)')
     for (const n of data.nodes) node.run(run,n.id,n.kind,n.file,n.line)
     const edge = db.prepare('INSERT INTO edges VALUES(?,?,?,?)')
@@ -136,8 +142,13 @@ export async function save(root: string, data: Snapshot) {
 }
 
 function recent(db: DatabaseSync, count: number) {
-  return db.prepare('SELECT * FROM runs ORDER BY id DESC LIMIT ?').all(count).map(row => ({
+  const hasResolution = db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='graph_resolutions'").get()
+  const sql = hasResolution
+    ? 'SELECT runs.*, r.digest AS resolution FROM runs LEFT JOIN graph_resolutions r ON r.run=runs.id'
+    : 'SELECT * FROM runs'
+  return db.prepare(sql+' ORDER BY id DESC LIMIT ?').all(count).map(row => ({
     run:Number(row.id), recorded:row.recorded, engine:row.engine, sourceDigest:row.digest,
+    resolutionDigest:typeof row.resolution==='string' ? row.resolution : undefined,
     counts:JSON.parse(String(row.counts)), gate:JSON.parse(String(row.gate)), limits:JSON.parse(String(row.limits))
   }))
 }
@@ -170,9 +181,11 @@ export async function drift(root: string, now: Snapshot) {
     const last = db && recent(db,1)[0]
     if (!db || !last) throw Error('No snapshot. Start with scan --write to record a local baseline.')
     const prior = (sql:string) => db.prepare(sql).all(last.run).map(row => Object.values(row))
+    const resolutionDigest = now.resolution?.digest
+    const resolutionChanged = resolutionDigest !== last.resolutionDigest
     return {
-      previous:last, current:{sourceDigest:now.sourceDigest,engine:now.engine,counts:now.counts,gate:now.gate,limits:now.limits},
-      sourceChanged:now.sourceDigest !== last.sourceDigest,
+      previous:last, current:{sourceDigest:now.sourceDigest,resolutionDigest,engine:now.engine,counts:now.counts,gate:now.gate,limits:now.limits},
+      sourceChanged:now.sourceDigest !== last.sourceDigest || resolutionChanged, resolutionChanged,
       nodes:difference(prior('SELECT id,kind FROM nodes WHERE run=?'),now.nodes.map(n=>[n.id,n.kind])),
       edges:difference(prior('SELECT src,dst,kind FROM edges WHERE run=?'),now.edges.map(e=>[e.from,e.to,e.kind])),
       findings:difference(prior('SELECT rule,severity,file,line,message FROM findings WHERE run=?'),
@@ -198,11 +211,38 @@ export async function lastBaseline(root:string) {
   } finally { db.close() }
 }
 
+export async function readRecurrence(root:string):Promise<RecurrenceHistory|undefined> {
+  const db = await connect(root,false)
+  try {
+    if (!db || !db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='finding_history'").get()) return
+    const row = db.prepare('SELECT digest, body FROM finding_history WHERE slot=1').get()
+    if (!row) throw Error('Missing recurrence history. Preserve the last successful baseline before retrying.')
+    const data:RecurrenceHistory = JSON.parse(String(row.body))
+    if (data?.version!==1 || data.digest!==row.digest || data.report?.digest!==row.digest ||
+      data.report.version!==1 || !Array.isArray(data.series) || !Array.isArray(data.report.items) || typeof data.engine!=='string')
+      throw Error('Invalid recurrence history. Preserve the last successful baseline before retrying.')
+    return data
+  } finally { db?.close() }
+}
+
+function rememberRecurrence(db:DatabaseSync,digest:string,history:RecurrenceHistory,expected?:string) {
+  if (history.digest!==digest || history.report.digest!==digest) throw Error('Recurrence and baseline digests differ')
+  db.exec('CREATE TABLE IF NOT EXISTS finding_history (slot INTEGER PRIMARY KEY CHECK(slot=1), digest TEXT NOT NULL, body TEXT NOT NULL)')
+  const body = JSON.stringify(history)
+  const prior = db.prepare('SELECT digest, body=? AS identical FROM finding_history WHERE slot=1').get(body)
+  // Another init may have completed while this process was analyzing the source.
+  // Accept identical retries, but never publish a comparison against stale data.
+  if (prior?.digest===digest && prior.identical) return
+  if (prior?.digest!==expected) throw Error('Recurrence history changed during analysis. Retry init.')
+  db.prepare('INSERT OR REPLACE INTO finding_history VALUES(1,?,?)').run(digest,body)
+}
+
 export async function rememberBaseline(root:string, digest:string, checksum:string, run:number,
-  publish:(db:DatabaseSync)=>void) {
+  publish:(db:DatabaseSync)=>void, recurrence?:{history:RecurrenceHistory,expected?:string}) {
   const db = (await connect(root,true))!
   try {
     db.exec('BEGIN IMMEDIATE; CREATE TABLE IF NOT EXISTS baselines (id INTEGER PRIMARY KEY, digest TEXT NOT NULL, checksum TEXT NOT NULL, run INTEGER REFERENCES runs)')
+    if (recurrence) rememberRecurrence(db,digest,recurrence.history,recurrence.expected)
     publish(db)
     const prior = db.prepare('SELECT * FROM baselines ORDER BY id DESC LIMIT 1').get()
     if (!prior || prior.digest !== digest || prior.checksum !== checksum || prior.run !== run)

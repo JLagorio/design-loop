@@ -95,14 +95,14 @@ test('distinguishes hand-built variants from delegation and compares static clas
   for (const f of r.findings) assert.equal(f.related?.[0].file, 'src/ui/Button.tsx')
 })
 
-test('bounds findings and discloses truncation', t => {
+test('retains every component finding across large screens', t => {
   const r = inspect(t, {
     'ui/Button.tsx': 'export const Button = () => <button/>',
     'src/screen.tsx': 'export const Screen = () => <>' + button.repeat(300) + '</>',
   })
   assert.equal(r.stats.reuseCandidates, 300)
-  assert.equal(r.findings.length, 250)
-  assert.ok(r.limits.some(message => message.includes('250')))
+  assert.equal(r.findings.length, 300)
+  assert.deepEqual(r.limits, [])
 })
 
 test('different local styled control implementations merit review even before a shared component exists', t => {
@@ -144,4 +144,46 @@ test('a public implementation in a shared directory can be suggested before adop
   assert.deepEqual(r.findings.map(f => [f.rule, f.file, f.related?.[0].file]), [
     ['shared-control-bypass', 'features/users/Profile.tsx', 'src/components/actions.tsx']
   ])
+})
+
+test('a resolved shared provider is scoped to its own workspace and consumers', t => {
+  const result = inspect(t, {
+    'tsconfig.json': JSON.stringify({ compilerOptions: { paths: { '@kit/*': ['libs/design/ui/*'] } } }),
+    'libs/design/ui/Button.tsx': 'export const Button = () => <button/>',
+    'clients/a/Toolbar.tsx': 'import { Button as Apply } from "@kit/Button"; export const Toolbar = () => <Apply/>',
+    'clients/a/Editor.tsx': 'export const Editor = () => ' + button,
+    'clients/b/Editor.tsx': 'export const Editor = () => ' + button,
+  })
+  assert.deepEqual(result.findings.map(f => [f.file, f.related?.[0].file]), [
+    ['clients/a/Editor.tsx', 'libs/design/ui/Button.tsx']
+  ])
+})
+
+test('compares custom dialog overlays with a shared provider without inferring a focus defect', t => {
+  const overlay = '<div className="absolute inset-0 z-30 bg-black/50"><div><button onClick={dismiss}>Private copy</button></div></div>'
+  const result = inspect(t, {
+    'apps/a/ui/Dialog.tsx': 'export const Dialog = () => ' + overlay,
+    'apps/a/Edit.tsx': 'export function EditDialog(){return (\n' + overlay + ')}',
+    'apps/a/Save.tsx': 'export const SaveModal = () => <section style={{position:"fixed",inset:0,background:"var(--private)"}}><form onSubmit={save}/></section>',
+    'apps/a/Busy.tsx': 'export const Busy = () => ' + overlay,
+    'apps/a/Empty.tsx': 'export const EmptyModal = () => <div className="fixed inset-0 bg-black/50"><p/></div>',
+    'apps/a/Page.tsx': 'export const PageDialog = () => <div className="bg-black/50"><button onClick={exit}/></div>',
+    'apps/a/Wrap.tsx': 'import {Dialog as Shell} from "./ui/Dialog"; export const WrapDialog = () => ' +
+      overlay.replace('<div>', '<Shell>').replace('</div>', '</Shell>'),
+    'apps/a/Headless.tsx': 'export const HeadlessDialog = () => ' +
+      overlay.replace('<div>', '<Dialog.Root>').replace('</div>', '</Dialog.Root>'),
+    'apps/a/Inactive.tsx': 'export const InactiveDialog = () => ' + overlay.replace('dismiss','null'),
+    'apps/b/Pay.tsx': 'export const PayDialog = () => ' + overlay,
+    'apps/a/Demo.stories.tsx': 'export const DemoDialog = () => ' + overlay,
+  })
+  assert.deepEqual(result.findings.map(f=>[f.file,f.line]), [['apps/a/Edit.tsx',2],['apps/a/Save.tsx',1]])
+  assert.equal(result.stats.nativeControls,8)
+  assert.equal(result.stats.reuseCandidates,2)
+  assert.equal(result.stats.competingControls,2)
+  for (const f of result.findings) {
+    assert.equal(f.rule,'competing-control')
+    assert.deepEqual(f.related,[{file:'apps/a/ui/Dialog.tsx',line:1}])
+    assert.match(f.action,/Escape.*focus/)
+  }
+  assert.doesNotMatch(JSON.stringify(result),/Private copy|--private|bg-black/)
 })

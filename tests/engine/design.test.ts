@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test, type TestContext } from 'node:test'
+import { scan } from '../../packages/discovery/source.js'
 import { auditDesign } from '../../packages/design/index.js'
 
 function project(t: TestContext, files: Record<string, string>) {
@@ -132,7 +133,7 @@ test('design reports partial coverage and never includes syntax fragments from p
   assert.equal(full.findings.length, 0)
   assert.equal(JSON.stringify(full).includes('never-echo'), false)
   assert.ok(full.limits.length > 0)
-  assert.ok(auditDesign(root, { maxFiles: 1 }).limits.some(x => /budget/i.test(x)))
+  assert.deepEqual(auditDesign(root, { maxFiles: 1 }), full)
   assert.throws(() => auditDesign(root, { maxFiles: 0 }))
 })
 
@@ -153,16 +154,16 @@ test('design handles an HTML app mount, simple RGB and numeric style properties,
   assert.equal(result.scales.color[0].count, 4)
 })
 
-test('design reports truncation instead of silently omitting high-volume findings or inventories', t => {
+test('design retains high-volume findings, tokens and scale inventories', t => {
   const root = project(t, {
     'large.css': Array.from({ length: 2001 }, (_, i) =>
       '.a' + i + ':focus { --x' + i + ': 1px; margin: ' + i + 'px; outline: none }').join('\n')
   })
   const result = auditDesign(root)
-  assert.equal(result.findings.length, 1000)
-  assert.equal(result.tokens.length, 2000)
-  assert.equal(result.scales.spacing.length, 200)
-  assert.equal(result.limits.length, 3)
+  assert.equal(result.findings.length, 2001)
+  assert.equal(result.tokens.length, 2001)
+  assert.equal(result.scales.spacing.length, 2000)
+  assert.deepEqual(result.limits, [])
 })
 
 test('design inventories at-rule tokens without guessing runtime values or loading theme imports', t => {
@@ -199,4 +200,19 @@ test('design resolves shorthand focus indicators against later longhands and imp
   })
   const result = auditDesign(root)
   assert.deepEqual(result.findings.filter(x => x.rule === 'design.focus').map(x => x.line), [2, 3, 5, 6, 9, 10, 11])
+})
+
+test('a prepared one-file batch resolves long token chains and duplicates across files, stopping on cycles', t => {
+  const shared = 'color:var(--ink0);background:white;padding:1px;margin:0'
+  const aliases = Array.from({length:20}, (_,i) => '--ink'+i+':var(--ink'+(i+1)+');').join('')
+  const root = project(t, {
+    'a.css': '.a{'+shared+'}',
+    'b.css': '.b{'+shared+'}.loop{color:var(--loop);background:white}',
+    'c.css': ':root{'+aliases+'--ink20:#ccc;--loop:var(--loop)}',
+  })
+  const result = auditDesign(root, {}, scan(root, { maxFiles: 1 }))
+  assert.deepEqual(result, auditDesign(root))
+  assert.equal(result.findings.filter(f=>f.rule==='design.contrast').length, 2)
+  assert.equal(result.findings.filter(f=>f.rule==='design.duplicate-style').length, 1)
+  assert.equal(result.tokens.find(t=>t.name==='--ink0')?.uses, 2)
 })
