@@ -26,7 +26,12 @@ export async function withPreview(check) {
     const stories = Object.values(index.entries).filter(entry => entry.type === 'story');
     assert.deepEqual(stories.map(entry => entry.id).sort(), ids.map(id).sort());
 
-    browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+    browser = await chromium.launch({
+      executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
+      // A dialog can paint between play steps. Redraw whole tiles so the same final
+      // view does not inherit edge pixels from a partially repainted backdrop.
+      args: ['--disable-partial-raster'],
+    });
     const errors = [];
     let page;
     async function open(key, viewport = viewports[0]) {

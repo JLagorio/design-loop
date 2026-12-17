@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { Snapshot } from '../core/index.js'
 import { example } from '../discovery/examples.js'
-import { sourceArea } from '../discovery/source.js'
+import { fileDigest, sourceArea } from '../discovery/source.js'
 import type { profile } from '../profile/index.js'
 import { routeEntries, stateNavigation, type StateTransition } from './navigation.js'
 import type { NativeCall, WorkflowTrace } from './traces.js'
@@ -228,7 +228,13 @@ function indexNotes(data:Baseline, snapshot:Snapshot, project:ReturnType<typeof 
     Number(!!t.tests.length)*2+Number(!!t.events.length)]))
   const rankedTraces=traces.slice().sort((a,b)=>score.get(b)!-score.get(a)!)
   const work=byArea(rankedTraces)
+  // An unrelated finding can reorder the global shortlist. Local ordering
+  // depends only on observations displayed for this area.
   const issues=byArea(findings)
+  const priority={error:0,warning:1,info:2}
+  const compare=(a:string,b:string)=>a<b?-1:a>b?1:0
+  for (const rows of issues.values()) rows.sort((a,b)=>priority[a.severity]-priority[b.severity] ||
+    compare(a.file,b.file) || a.line-b.line || compare(a.rule,b.rule))
   const controls=byArea(ranked)
   const vocabulary=byArea(models)
   const states=byArea(state)
@@ -391,6 +397,16 @@ function indexNotes(data:Baseline, snapshot:Snapshot, project:ReturnType<typeof 
         '[Route registry](intelligence/route-registry.json) · [Workflows](WORKFLOWS.md)')
     }
   }
+  // Only local module paths and bytes contribute to the source stamp. The
+  // content can still change when references across an area boundary change.
+  function areaStamp(members:Node[]) {
+    const hash=createHash('sha256')
+    for (const file of members.map(m=>m.file).sort()) {
+      const digest=fileDigest(files,file) ?? createHash('sha256').update(files.get(file) ?? '').digest('hex')
+      hash.update(JSON.stringify([file,digest])+'\n')
+    }
+    return code(hash.digest('hex').slice(0,12))
+  }
   function details():Record<string,string> {
     const output:Record<string,string>={}
     for (const a of areas) {
@@ -401,13 +417,19 @@ function indexNotes(data:Baseline, snapshot:Snapshot, project:ReturnType<typeof 
       // Explicitly label the sample when file-only nodes include shells or
       // empty modules excluded by the planner.
       const members=modulesByArea.get(id) ?? []
-      const files=members.length===a.files
+      const direct=items.filter(t=>t.tests.some(check=>check.match!=='write-import')).length
+      const reachable=new Set((incoming.get(id) ?? []).map(edge=>edge.file))
+      const sourceList=members.length===a.files
         ? section('Source files',examples(members,source(true),5))
         : section('Representative files',bullets(a.representatives.map(code)))
       output[path]=[
-        '# '+code(id),header,
+        '# '+code(id),
+        'Static area map · Indexed module fingerprint '+areaStamp(members)+
+          ' · [Current baseline, source digest and coverage](../audits/coverage.json)',
         join([quantity(a.files,'file'),quantity(a.uiFiles,'UI source file'),quantity(a.components,'component'),quantity(a.findings,'finding')]),
-        files,
+        join([items.length?quantity(items.length,'entry module')+' · '+direct+' with a test import or route visit':'',
+          reachable.size?quantity(reachable.size,'importer or re-exporter','importers or re-exporters')+' in other areas':'']),
+        sourceList,
         section('Route modules',bullets((routeGroups.get(id) ?? []).map(navigation))),
         section('State-driven views',examples(selectors.get(id) ?? [],c=>statePath(c,true),12)),
         section('Selected from other areas',examples(destinations.get(id) ?? [],c=>statePath(c,true))),
@@ -425,7 +447,7 @@ function indexNotes(data:Baseline, snapshot:Snapshot, project:ReturnType<typeof 
         section('Consumers in other areas',examples(incoming.get(id) ?? [],d=>areaLink(area(d.file),true)+' · '+edge(d),5)),
         section('Static findings',examples(issues.get(id) ?? [],issue,6)),
         '[All view selections](../intelligence/route-registry.json) · [All workflow paths](../intelligence/workflow-traces.json) · [Full source graph](../intelligence/application-graph.json)',
-        '[Product](../PRODUCT.md) · [Workflows](../WORKFLOWS.md) · [Coverage](../audits/coverage.json) · [Findings](../backlog/findings.json)'
+        '[Product](../PRODUCT.md) · [Workflows](../WORKFLOWS.md) · [Findings](../backlog/findings.json)'
       ].filter(Boolean).join('\n\n')+'\n'
     }
     return output

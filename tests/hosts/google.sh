@@ -32,6 +32,14 @@ if [[ $mode != agy ]]; then
   diff -r "$repo/skills" "$extension/skills"
   test "$(node "$extension/skills/design-loop/scripts/engine.mjs" --version)" = "$(node -p "require('$repo/plugin.json').version")"
   host node "$repo/tests/hosts/init.mjs" "$extension/skills/design-loop/scripts/engine.mjs"
+  if [[ ${ACTIVATION_FIXTURE:-0} == 1 ]]; then
+    env -i PATH="$PATH" TMPDIR="$sandbox" HOME="$sandbox/home" TERM=dumb NO_COLOR=1 \
+      node "$repo/tests/hosts/activation.mjs" gemini "$extension/skills/design-loop/scripts/engine.mjs"
+  fi
+  if [[ -n ${PROJECT_COPY:-} ]]; then
+    host node "$repo/tests/hosts/pilot.mjs" gemini "$extension/skills/design-loop/scripts/engine.mjs" \
+      "$PROJECT_COPY" "$sandbox" "${BASELINE_ENGINE:-}"
+  fi
   host gemini extensions uninstall design-loop
   test ! -e "$extension"
   echo "PASS · Gemini CLI installed, discovered and removed Design Loop"
@@ -54,6 +62,10 @@ JS
   diff -r "$repo/skills" "$plugin/skills"
   test "$(node "$plugin/skills/design-loop/scripts/engine.mjs" --version)" = "$(node -p "require('$repo/plugin.json').version")"
   host node "$repo/tests/hosts/init.mjs" "$plugin/skills/design-loop/scripts/engine.mjs"
+  if [[ -n ${PROJECT_COPY:-} ]]; then
+    host node "$repo/tests/hosts/pilot.mjs" agy "$plugin/skills/design-loop/scripts/engine.mjs" \
+      "$PROJECT_COPY" "$sandbox" "${BASELINE_ENGINE:-}"
+  fi
   host agy plugin uninstall design-loop
   test ! -e "$plugin"
   echo "PASS · Antigravity CLI validated, installed, discovered and removed Design Loop"

@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { test, type TestContext } from 'node:test'
 import { analyze } from '../../packages/discovery/index.js'
 import { scan } from '../../packages/discovery/source.js'
-import { loadIndex } from '../../packages/store/index-cache.js'
+import { loadIndex, validateIndex } from '../../packages/store/index-cache.js'
 import { rememberBaseline } from '../../packages/store/index.js'
 
 function fixture(t:TestContext) {
@@ -161,4 +161,56 @@ test('syntax errors and non-representable escape sequences reparse without dropp
   assert.equal(warm.reused,1)
   assert.equal(warm.parsed,2)
   assert.deepEqual(warm.graph,first.graph)
+})
+
+test('dense styles and modules rehydrate exact symbols and aliased imports even across overlapping names',async t=>{
+  const {put,seed,run}=fixture(t)
+  const names=Array.from({length:1200},(_,i)=>'Section'+i)
+  put('dense.css',':root{'+names.map(n=>'--'+n+':#123456;').join('')+'}')
+  put('dense.ts',names.map(n=>'export const '+n+'=false').join('\n'))
+  put('imports.ts',names.map(n=>"import {"+n+" as alias"+n+"} from './dense'").join('\n'))
+  await seed()
+  const first=await run()
+  assert.equal(first.parsed,3)
+  assert.equal(first.uncacheable,0)
+  await first.publish()
+  const warm=await run()
+  assert.equal(warm.reused,3)
+  assert.deepEqual(warm.graph,first.graph)
+  assert.equal(warm.graph.nodes.filter(n=>n.kind==='token').length,1200)
+})
+
+test('fast replay requires all matching byte hashes plus current versioned, intact records',async t=>{
+  const {root,state,put,run,seed}=fixture(t)
+  put('view.ts','export const value = 1')
+  put('theme.css','a{display:block}')
+  await seed()
+  const {publish}=await run()
+  const db=new DatabaseSync(state)
+  try {
+    const valid=()=>validateIndex(db,scan(root).files)
+    assert.equal(valid(),undefined)
+    await publish()
+    assert.deepEqual(valid(),{examined:2,reused:2,parsed:0,removed:0,uncacheable:0,invalid:0,replayed:true})
+    assert.equal(validateIndex(db,new Map(scan(root).files)),undefined)
+    put('view.ts','export const value = 2')
+    assert.equal(valid(),undefined)
+    put('view.ts','export const value = 1')
+    put('extra.ts','export const extra=true')
+    assert.equal(valid(),undefined)
+    rmSync(join(root,'extra.ts'))
+    for (const sql of [
+      "UPDATE discovery_index SET revision='old-format'",
+      "UPDATE discovery_index SET payload='damaged'",
+      "UPDATE discovery_index SET checksum='damaged'",
+      'DELETE FROM discovery_index'
+    ]) {
+      db.exec('BEGIN;'+sql)
+      assert.equal(valid(),undefined)
+      db.exec('ROLLBACK')
+      assert.equal(valid()?.replayed,true)
+    }
+    rmSync(join(root,'theme.css'))
+    assert.equal(valid(),undefined)
+  } finally {db.close()}
 })

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { closeSync, constants, fstatSync, lstatSync, mkdtempSync, openSync, readSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { rememberReplay } from './replay.js'
 import { history, lastBaseline, rememberBaseline, save } from '../store/index.js'
 import type { RecurrenceHistory } from './recurrence.js'
 import type { DiscoveryIndex } from '../store/index-cache.js'
@@ -21,7 +22,7 @@ const checksum = (data:Contents) => {
   return hash.digest('hex')
 }
 
-function readBundle(root:string, digest:string) {
+export function readBundle(root:string, digest:string) {
   const records = new Records(root)
   const hash = createHash('sha256')
   const buffer = Buffer.allocUnsafe(256*1024)
@@ -54,7 +55,7 @@ function paths(digest:string) {
   return {directory:dir, ...Object.fromEntries(keys.map(k => [k,dir + '/' + parts[k]])) as Contents}
 }
 
-function visible(digest:string) {
+export function visible(digest:string) {
   const archive = paths(digest)
   return {
     archive, directory:'.design-loop', report:'.design-loop/reports/baseline.html',
@@ -99,6 +100,7 @@ export async function persist(root:string, snapshot:Snapshot, digest:string, con
     await rememberBaseline(root,digest,sum,run,db=>{
       session.index.publish(db)
       publication.publish(db)
+      rememberReplay(root,db,snapshot,digest,sum,run)
     },{history:session.history,expected:session.expected})
     committed = true
   } finally { publication.finish(committed) }

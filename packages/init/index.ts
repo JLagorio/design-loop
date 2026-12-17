@@ -1,3 +1,4 @@
+import {replay} from './replay.js'
 import {recommendations} from '../learning/reconciliation.js'
 import { extractSystem, systemMarkdown } from '../design/system.js'
 import { planStories } from '../storybook/index.js'
@@ -84,6 +85,10 @@ export async function dispatchInit(root:string, author?:string, engineering?:str
 export async function initialize(root:string, readOnly = false, onBatch?:ScanOptions['onBatch']) {
   const settings = policy(root)
   const sources = scan(root,{...settings,onBatch})
+  if (!readOnly) {
+    const prior=await replay(root,sources,()=>fingerprint(settings,sources,profile(root,{nodes:[],edges:[]}),resolutionDigest(root)),()=>current(root))
+    if (prior) return prior
+  }
   const index = await loadIndex(root)
   const snapshot = scanProduct(root,sources,index)
   if (snapshot.sourceDigest !== sources.sourceDigest) throw Error('Sources changed during init. Retry on a stable revision.')

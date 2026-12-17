@@ -76,7 +76,7 @@ function correctionReport(candidate:Candidate,reviews:Sources,source:LearningRep
   const current=reviewedCorrections(candidate,reviews)
   const tasks = new Set(current.map(c=>c.task))
   const changes = new Set(current.map(c=>normalized(c.correction)))
-  const status = changes.size>1 ? 'resolve' : current.length!==candidate.evidence.length ? 'blocked' :
+  const status = changes.size>1 ? 'resolve' : current.length!==candidate.evidence.length || candidate.status==='blocked' ? 'blocked' :
     tasks.size>=2 && !candidate.measures ? 'experiment' : candidate.status
   const measured=candidate.measures
   return {

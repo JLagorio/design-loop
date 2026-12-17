@@ -1,19 +1,12 @@
 import { lstatSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { measuredBatch } from './experiment.ts'
-import { Records as BaseRecords } from '../../skills/design-loop/scripts/records.mjs'
+import { Records } from '../../skills/design-loop/scripts/records.mjs'
 import { assess, batches, rank, type Candidate, type Trial } from './evaluate.ts'
 import { ensure, hash, normalized, rows, text, unique } from './validation.ts'
 
 export { blind } from './blind.ts'
 export { evaluate, type Candidate } from './evaluate.ts'
-
-class Records extends BaseRecords {
-  read(relative:string) {
-    ensure(lstatSync(this.path(relative)).nlink===1,'Use single-link learning evidence')
-    return super.read(relative)
-  }
-}
 
 const base = '.design-loop'
 const sources = new Set(['audit', 'verify', 'init', 'refresh', 'prototype'])
@@ -196,14 +189,23 @@ export function learn(root: string, options: { input?: string, write?: boolean, 
   for (const group of groups) {
     const candidate = assess(group)
     report.candidates.push(candidate)
-    if (candidate.status !== 'review') continue
+    const paired = report.measurement==='paired-events' && !!group.experiment
+    if (!paired && candidate.status !== 'review') continue
+    let verified = false
     try {
+      // A negative or inconclusive trial needs independent evidence too.
       const task = verify(db, group, input)
-      reconcile(db, candidate, draft(db, group, input, snapshot.digest, report.measurement==='paired-events'))
+      verified = true
+      if (candidate.status !== 'review') continue
+      reconcile(db, candidate, draft(db, group, input, snapshot.digest, paired))
       if (candidate.proposal && group.experiment)
         candidate.reviewPlan = lessonReview(candidate.proposal, group.experiment, task)
     } catch (error) {
       candidate.status = 'blocked'
+      if (paired && !verified) {
+        delete candidate.measures
+        candidate.reasons = []
+      }
       candidate.reasons.push((error as NodeJS.ErrnoException).code
         ? 'Missing or unreadable review, decision or evidence.' : (error as Error).message)
     }

@@ -34,6 +34,22 @@ try {
         if (key === 'ready' && viewport.width === 1280) {
           await cardPage.addStyleTag({ content: '.repair header { background: hotpink }' });
         }
+        if (key === 'undo' && viewport.width === 375) {
+          // Exercise a different paint order for the same end state. Let the
+          // modal paint, then confirm and undo in one frame. A partial redraw
+          // used to leave stray pixels on the narrow card in this sequence.
+          const restored = await cardPage.locator('article.repair').evaluate(async card => {
+            const selected = card.querySelector('input:checked');
+            card.querySelector('footer button').click();
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            if (!card.querySelector('dialog[open]')) return false;
+            card.querySelector('dialog .confirm').click();
+            if (card.querySelector('aside').hidden) return false;
+            card.querySelector('aside button').click();
+            return selected.checked && document.activeElement === selected;
+          });
+          assert(restored, 'Undo did not restore focus to the selected technician');
+        }
         return cardPage;
       },
     };

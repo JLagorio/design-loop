@@ -1,6 +1,6 @@
 # Design Loop
 
-**0.8.0 beta · Product and frontend audits for Codex, Claude Code, Gemini CLI and Antigravity.**
+**0.9.0 beta · Product and frontend audits for Codex, Claude Code, Gemini CLI and Antigravity.**
 
 Install once in your coding client. Open an application and run **Design Loop init**. The bundled engine inspects the selected checkout, generates an offline report with source locations and prepares a review plan. The agent compares distinct product areas, shared controls and architecture. A feature deep dive is a separate request. Existing application code and owner notes stay in place.
 
@@ -23,7 +23,7 @@ Use a fresh session in the **target application**. The Codex and Gemini names ar
 
 ## What a complete init looks like
 
-**Upgrading from 0.3 or 0.4?** [Refresh the installed copy](docs/working-guide.md#upgrade-an-existing-install) in your client. Open a fresh session in the target application. Keep your existing notes, review evidence and cache. Run the qualified init command above. Expect **0.8.0**, eligible versus scanned counts, omitted areas and an application-wide summary. A few feature-specific review packets alone mean initialization is incomplete.
+**Upgrading from 0.3 or 0.4?** [Refresh the installed copy](docs/working-guide.md#upgrade-an-existing-install) in your client. Open a fresh session in the target application. Keep your existing notes, review evidence and cache. Run the qualified init command above. Expect **0.9.0**, eligible versus scanned counts, omitted areas and an application-wide summary. A few feature-specific review packets alone mean initialization is incomplete.
 
 The scanner processes **every eligible batch**. The default 256 files and 8 MiB are batch targets. One larger file gets a batch of its own. Review the per-file ledger for exclusions and parse failures.
 
@@ -76,6 +76,8 @@ The plugin never rewrites itself or silently transfers customer or company knowl
 | [Browser verification](docs/browser.md) | Storybook play results, viewport checks, accessible names, optional axe and screenshot comparisons. |
 | [Workflow recovery](docs/execution.md) | Keep the task scope and negative cases through interruptions. Resume from the last event, recheck stale work and assign fresh verification. |
 | [Independent reviews](docs/reviews.md) | Role assignments, separate evidence, revision checks, repair limits and escalation. |
+| [Local diagnostics](docs/doctor.md) | Check prerequisites with `doctor`. Try an isolated upgrade and recovery with `doctor --self-test`. See [rollback](docs/rollback.md). |
+| [Indexing](docs/incremental.md) | [Unchanged runs](docs/replay.md) recheck the product and local records. [Area pages](docs/area-stability.md) retain unchanged content. |
 | [Reconciliation](docs/reconciliation.md) | Compare repeated findings, contradictory corrections and lesson status. Check measurements before adopting guidance. |
 | [Learning](docs/learning-engine.md) | Repeated corrections, matched trials, blind comparisons, proposals and recall after owner adoption. |
 | [Optional MCP](docs/mcp.md) | Five read-only tools bound to one product over stdio. |

@@ -1,3 +1,4 @@
+import {doctor} from '../../packages/core/doctor.js'
 import {reconcile} from '../../packages/learning/reconciliation.js'
 import { parseArgs } from 'node:util'
 import pkg from '../../package.json' with {type:'json'}
@@ -19,6 +20,7 @@ const help = `Design Loop ${pkg.version}   ·   node engine.mjs COMMAND [--root 
 
   init [--read-only]          Map the full application. Save notes, registries, coverage, backlog and an offline report.
   changes                     Inspect the last change and affected consumers and tests.
+  doctor [--self-test]        Check local setup and optionally exercise a disposable product.
   survey [--next N]           Check product notes against current areas and source citations.
   audit                       Run the same analysis without writing.
   init-review --author ID --engineering ID --design ID    Prepare independent review packets.
@@ -44,7 +46,7 @@ const help = `Design Loop ${pkg.version}   ·   node engine.mjs COMMAND [--root 
 Paths other than --root are relative to the selected product. No install or project build is performed.`
 
 const flags:Record<string,string[]> = {
-  init:['read-only'], audit:[], survey:['next'], changes:[], 'init-review':['author','engineering','design'],
+  doctor:['self-test'], init:['read-only'], audit:[], survey:['next'], changes:[], 'init-review':['author','engineering','design'],
   scan:['write'], check:[], design:[], impact:['target'], history:[], drift:[],
   storybook:['target','stage','write','compile','build','ids','widths','capture','axe'],
   browser:['keyboard','journey','build','ids','widths','timeout-ms','axe','capture','baseline','html'],
@@ -52,7 +54,7 @@ const flags:Record<string,string[]> = {
 }
 const str = {type:'string'} as const
 const bool = {type:'boolean'} as const
-const options = {'read-only':bool,author:str,engineering:str,design:str,root:str,json:bool,write:bool,target:str,build:str,ids:str,widths:str,'timeout-ms':str,axe:bool,
+const options = {'self-test':bool,'read-only':bool,author:str,engineering:str,design:str,root:str,json:bool,write:bool,target:str,build:str,ids:str,widths:str,'timeout-ms':str,axe:bool,
   next:str,task:str,stage:bool,compile:bool,keyboard:bool,journey:str,capture:str,baseline:str,html:str,input:str,reveal:bool}
 
 function parse(args:string[]) {
@@ -98,6 +100,11 @@ async function run() {
     else console.log(JSON.stringify(data,null,v.json ? 0 : 2))
   }
   switch(op) {
+    case 'doctor': {
+      const result=await doctor(root,{selfTest:v['self-test']})
+      if (!result.ok) process.exitCode=1
+      return output(result)
+    }
     case 'init':
     case 'audit': {
       const data = await initialize(root,op === 'audit' || v['read-only'],v.json ? undefined : (batch,count)=>{

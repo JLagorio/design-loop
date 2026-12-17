@@ -42,6 +42,7 @@ require('node:readline').createInterface({input:server.stdout}).on('line', line=
     assert.equal(require('node:child_process').execFileSync(process.execPath,[engine,'--version'],{encoding:'utf8'}).trim(), installed.version)
     require('node:child_process').execFileSync(process.execPath,[repo+'/tests/hosts/init.mjs',engine],{stdio:'inherit'})
     console.log('PASS · Codex app-server registered '+matched[0].name)
+    fs.writeFileSync(dir+'/engine-path',engine,{flag:'wx'})
     discovered=true
     server.stdin.end()
     server.kill()
@@ -50,5 +51,13 @@ require('node:readline').createInterface({input:server.stdout}).on('line', line=
 server.on('close',()=>{clearTimeout(timer);assert.ok(discovered)})
 request({method:'initialize',params:{clientInfo:{name:'design_loop_test',version:'1.0'}},id:1})
 JS
+if [[ ${ACTIVATION_FIXTURE:-0} == 1 ]]; then
+  env -i PATH="$PATH" TMPDIR="$sandbox" HOME="$sandbox/home" CODEX_HOME="$sandbox/config" \
+    node "$repo/tests/hosts/activation.mjs" codex "$(cat "$sandbox/engine-path")"
+fi
+if [[ -n ${PROJECT_COPY:-} ]]; then
+  env -i PATH="$PATH" HOME="$sandbox/home" node "$repo/tests/hosts/pilot.mjs" codex \
+    "$(cat "$sandbox/engine-path")" "$PROJECT_COPY" "$sandbox" "${BASELINE_ENGINE:-}"
+fi
 host plugin remove design-loop@design-loop --json
 test -z "$(ls -A)"

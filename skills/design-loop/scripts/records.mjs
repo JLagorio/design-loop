@@ -47,6 +47,7 @@ export class Records {
   read(relative) {
     const p = this.path(relative)
     const meta = lstatSync(p)
+    expect(meta.nlink === 1, 'Use single-link files as evidence')
     expect(meta.isFile() && meta.size > 0 && meta.size <= 64 * 1024 * 1024, 'Expected nonempty evidence up to 64 MiB')
     return readFileSync(p)
   }
@@ -268,7 +269,12 @@ export class Records {
     if (r.kind === 'lesson') {
       const retired = new Set(this.ids('retired'))
       expect(!retired.has(id), 'Lesson is retired')
-      for (const old of this.lessonFields(r).supersedes ?? [])
+      const lesson = this.lessonFields(r)
+      if (lesson.provenance?.experiment?.measurement === 'paired-events') {
+        const people = [r.author, ...(r.reviewers?.map(x => x.reviewer) ?? [r.reviewer])]
+        expect(people.every(person => clean(person) !== clean(d.by)), 'Use an independent owner for adoption')
+      }
+      for (const old of lesson.supersedes ?? [])
         expect(retired.has(old), 'Archive the superseded lesson first')
     }
     return r

@@ -40,14 +40,13 @@ function checkFolders(root:string,mode:'preflight'|'create'|'verify') {
   }
 }
 
-function inspect(path:string) {
+export function inspect(path:string,consume?:(chunk:Buffer)=>void) {
   const meta = lstatSync(path,{throwIfNoEntry:false})
   if (!meta) return
   if (!meta.isFile() || meta.nlink !== 1) throw Error('Unsafe project map file')
   const fd = openSync(path,constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
   try {
-    const check = () => {
-      const current = fstatSync(fd)
+    const check = (current = fstatSync(fd)) => {
       if (!current.isFile() || current.nlink!==1 || current.dev!==meta.dev || current.ino!==meta.ino ||
         current.size!==meta.size || current.mtimeMs!==meta.mtimeMs || current.ctimeMs!==meta.ctimeMs)
         throw Error('Project map file changed during verification')
@@ -60,9 +59,11 @@ function inspect(path:string) {
       const n = readSync(fd,chunk,0,Math.min(chunk.length,meta.size-offset),offset)
       if (!n) throw Error('Incomplete project map file read')
       digest.update(chunk.subarray(0,n))
+      consume?.(chunk.subarray(0,n))
       offset += n
     }
     check()
+    check(lstatSync(path))
     return digest.digest('hex')
   } finally { closeSync(fd) }
 }
@@ -170,4 +171,24 @@ export function prepareViews(root:string, files:Record<string,string>) {
     if (stage) rmSync(stage,{recursive:true,force:true})
   }
   return {preflight,publish,finish,preserved,updated,files:names.map(name=>'.design-loop/'+name)}
+}
+
+// Stricter than status: a changed root note must take the normal publication
+// path, which relinquishes ownership even when the source itself is unchanged.
+// Only capture bytes from fixed view names while hashing that same descriptor.
+export function replayViews(root:string,db:DatabaseSync,capture:ReadonlySet<string>) {
+  checkFolders(root,'verify')
+  const owners=manifest(db.prepare('SELECT path,hash FROM generated_files').all().map(row=>({path:row.path,hash:row.hash})))
+  const names=[...required,...[...owners.keys()].filter(k=>area.test(k)).sort()]
+  const preserved:string[]=[], bodies=new Map<string,Buffer>(), signature=createHash('sha256')
+  for (const name of names) {
+    const owner=owners.get(name)
+    const chunks:Buffer[]|undefined=capture.has(name)?[]:undefined
+    const digest=inspect(join(root,'.design-loop',name),chunks ? bytes=>chunks.push(Buffer.from(bytes)) : undefined)
+    if (!digest || (owner ? owner!==digest : !docs.includes(name))) throw Error('Missing or modified current view')
+    if (!owner) preserved.push(name)
+    if (chunks) bodies.set(name,Buffer.concat(chunks))
+    signature.update(JSON.stringify([name,owner,digest])+'\n')
+  }
+  return {files:names.map(name=>'.design-loop/'+name),preserved,bodies,owners,signature:signature.digest('hex')}
 }

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import pkg from '../../package.json' with {type:'json'}
 import { extract, type FileFacts } from '../discovery/facts.js'
+import { fileDigest } from '../discovery/source.js'
 import { readIndexStore } from './index.js'
 
 // Change the revision for any change to file-local extraction, including
@@ -18,8 +19,31 @@ const tags = [
   'component','story','model','export','route','state',
   'pages-convention','app-convention','jsx-route','route-object'
 ]
+// Avoid one full-source substring search per declaration on generated token
+// sheets and large modules. Retain offsets only for names used in the facts.
+// The lexical scan is an accelerator only. Missing matches fall back to the
+// exact substring lookup, so punctuation and escaped syntax stay conservative.
+function seedSpans(facts:FileFacts,source:string,spans:Map<string,number[]>) {
+  if (source.length<8192) return
+  const names=new Set<string>()
+  function collect(value:unknown) {
+    if (typeof value==='string') names.add(value)
+    else if (value && typeof value==='object') for (const child of Object.values(value)) collect(child)
+  }
+  collect(facts)
+  for (const tag of tags) names.delete(tag)
+  if (names.size<64) return
+  for (const pattern of [/--[\w-]+|[$_\p{ID_Start}][$\p{ID_Continue}\u200c\u200d]*/gu,/(?<=['"])[^'"\r\n\\]+(?=['"])/g]) {
+    for (const match of source.matchAll(pattern)) {
+      if (names.delete(match[0])) spans.set(match[0],[match.index,match[0].length])
+      if (!names.size) return
+    }
+  }
+}
+
 function pack(facts:FileFacts,file:string,source:string) {
   const spans = new Map<string,number[]>()
+  seedSpans(facts,source,spans)
   return JSON.stringify(facts,(_key,value)=>{
     if (typeof value!=='string') return value
     let span = spans.get(value)
@@ -78,12 +102,40 @@ function unpack(body:string,file:string,source:string):FileFacts {
 
 type Row = {revision:string,bytes:string,payload:string,checksum:string}
 
+export type IndexStats = {
+  examined:number, reused:number, parsed:number, removed:number, uncacheable:number, invalid:number,
+  replayed?:boolean
+}
+
+const present=(db:DatabaseSync)=>db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='discovery_index'").get()
+
+// A fast path may reuse an independently sealed baseline only after checking
+// every current module. The check never reconstructs graph data from the cache.
+// Missing, obsolete, uncacheable or damaged rows require normal extraction.
+export function validateIndex(db:DatabaseSync,files:Map<string,string>):IndexStats|undefined {
+  if (!present(db)) return
+  const expected=new Map<string,string>()
+  for (const file of files.keys()) {
+    const bytes=fileDigest(files,file)
+    if (!bytes) return
+    expected.set(sha(file),bytes)
+  }
+  for (const row of db.prepare('SELECT key,revision,bytes,payload,checksum FROM discovery_index').iterate()) {
+    if (typeof row.key!=='string' || typeof row.bytes!=='string' || typeof row.payload!=='string' ||
+      row.revision!==format || row.bytes!==expected.get(row.key) ||
+      row.checksum!==integrity(row.key,row.bytes,row.payload)) return
+    expected.delete(row.key)
+  }
+  if (expected.size) return
+  return {examined:files.size,reused:files.size,parsed:0,removed:0,uncacheable:0,invalid:0,replayed:true}
+}
+
 export class DiscoveryIndex {
-  readonly stats={examined:0,reused:0,parsed:0,removed:0,uncacheable:0,invalid:0}
+  readonly stats:IndexStats={examined:0,reused:0,parsed:0,removed:0,uncacheable:0,invalid:0}
   #pending = new Map<string,Row>()
   #prior = new Map<string,Row>()
   constructor(db?:DatabaseSync) {
-    if (!db || !db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='discovery_index'").get()) return
+    if (!db || !present(db)) return
     for (const row of db.prepare('SELECT key,revision,bytes,payload,checksum FROM discovery_index').iterate()) {
       this.#prior.set(String(row.key),{
         revision:String(row.revision),bytes:String(row.bytes),payload:String(row.payload),checksum:String(row.checksum)

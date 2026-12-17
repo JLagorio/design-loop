@@ -328,9 +328,34 @@ test('measured lessons require fresh reviewers, bound fixtures and an owner deci
   const fresh=receipt('new')
   assert.equal(db.review(plan.id).id,plan.id)
   assert.equal(db.recall().matches.length,0)
-  put('.design-loop/decisions/'+plan.id+'.json',{id:plan.id,by:'owner',at:timestamp,reason:'checked',
-    action:'adopt',subject:fresh.subject.digest,review:sha(db.read(reviewPath(plan.id)))})
+  const adopt=(by:string)=>put('.design-loop/decisions/'+plan.id+'.json',{id:plan.id,by,at:timestamp,
+    reason:'checked',action:'adopt',subject:fresh.subject.digest,review:sha(db.read(reviewPath(plan.id)))})
+  for (const person of ['maker','NEW']) {
+    adopt(person)
+    assert.throws(()=>db.gate(plan.id),/independent owner/)
+  }
+  adopt('owner')
   assert.equal(db.recall().matches.length,1)
   put(variant,'another revision')
   assert.equal(db.recall().matches.length,0)
+})
+
+test('invalid trial assignments withhold even negative numeric claims',async t=>{
+  const {root,db,put,experiment}=sandbox(t)
+  const {cases,sign}=experiment()
+  const log=db.json(cases[0].evidence)
+  log.variant.events.at(-1).id='wrong-item'
+  put(cases[0].evidence,log)
+  const receipt=sign()
+  assert.equal(learn(root).candidates[0].status,'reject')
+  put(reviewPath(receipt.id),{...receipt,reviewer:'unassigned'})
+  await initialize(root)
+  const current=await reconcile(root)
+  assert.equal(current.corrections[0].status,'blocked')
+  assert.equal(current.corrections[0].experiment,undefined)
+  const hardlink=join(root,'.design-loop/alias.txt')
+  linkSync(db.path(reviewPath('audit-dismiss')),hardlink)
+  const updated=await reconcile(root)
+  assert.equal(updated.stats.excludedReviews,1)
+  assert.equal(updated.corrections[0].reviewed,1)
 })
