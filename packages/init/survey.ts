@@ -12,8 +12,12 @@ import type {Changes} from './delta.js'
 export type SurveyCoverage = Changes & {
   digest:string
   sourceDigest:string
+  reviewSample?:{files:string[],areas:unknown[]}
+  coverage?:'unsupported'|'partial'|'scanned'
+  enumerationComplete?:boolean
+  skippedFiles?:number
   productionAreas:{id:string,page:string}[]
-  included:{file:string,area?:string}[]
+  included:{file:string,area?:string,status?:'indexed'|'unsupported-syntax'|'limited-markup'}[]
 }
 type State = 'pending'|'invalid'|'stale'|'unresolved'|'source-checked'
 type Area = {id:string,key:string,path:string,state:State,reason?:string}
@@ -26,7 +30,12 @@ type Status = {
   verification:'not-assessed'
 }
 type Citation = {file:string,line:number}
+export type Detail = {
+  sources:string[],task?:string,behavior?:string,consequence?:string,risk?:string,
+  test?:string,assertion?:string,gap?:string,unknown?:string,next?:string
+}
 type Entry = {
+  detail?:Detail
   area:Area
   path:string
   state:State
@@ -50,7 +59,7 @@ function report(state:Status['state'], areas:Area[]=[], digest?:string):Status {
 
 // Paths here are fixed by the engine, never by an author or a Markdown link.
 // Check both the parent chain and the opened descriptor before and after reads.
-function read(root:string, relative:string) {
+export function read(root:string, relative:string) {
   const file = join(root,relative)
   const stat = lstatSync(file,{throwIfNoEntry:false})
   if (!stat) return
@@ -80,6 +89,8 @@ function parse(area:Area,path:string,lines:string[],digest:string,owners:Map<str
   if (baseline!==digest) return {area,path,state:'stale',reason:'Account cites a different baseline'}
   const fields = new Map<string,string>()
   const citations:Citation[] = []
+  const sources:string[]=[]
+  let test:string|undefined
   let local = false
   for (const line of lines) {
     if (!line.trim()) continue
@@ -95,10 +106,12 @@ function parse(area:Area,path:string,lines:string[],digest:string,owners:Map<str
       citations.push({file,line:+match[2]})
       if (name==='Source') {
         if (match[3]) return invalid('Use a separate bullet for source commentary')
+        sources.push(file+':'+match[2])
         if (owners.get(file)===area.id) local=true
         continue
       }
       if (!tests.test(file)) return invalid('Cite a test file or describe the gap')
+      test=file+':'+match[2]
       value=(match[3] ?? '').trim()
     }
     if (fields.has(name)) return invalid('Repeated field')
@@ -120,7 +133,10 @@ function parse(area:Area,path:string,lines:string[],digest:string,owners:Map<str
       return invalid('Replace placeholders or repeated text in '+name)
     observations.add(plain)
   }
-  return {area,path,state,citations,signature:hash(JSON.stringify(required.map(name=>fields.get(name)!.toLowerCase().trim())))}
+  const detail:Detail={sources,test,task:fields.get('Task'),behavior:fields.get('Behavior'),
+    consequence:fields.get('Consequence'),risk:fields.get('Risk'),assertion:fields.get('Test'),
+    gap:fields.get('Gap'),unknown:fields.get('Unknown'),next:fields.get('Next')}
+  return {area,path,state,citations,detail,signature:hash(JSON.stringify(required.map(name=>fields.get(name)!.toLowerCase().trim())))}
 }
 
 function page(body:string,owner:Area,areas:Map<string,Area>,digest:string,owners:Map<string,string|undefined>) {
@@ -174,7 +190,7 @@ function verify(entries:Entry[], files:Map<string,string>) {
 
 // The caller supplies the current, validated coverage ledger. Never derive
 // membership from a directory prefix or a representative-file sample.
-export function checkSurvey(root:string,coverage:SurveyCoverage,prepared?:ReturnType<typeof scan>):Status {
+export function checkSurvey(root:string,coverage:SurveyCoverage,prepared?:ReturnType<typeof scan>,details?:Map<string,Detail>):Status {
   const home=productRoot(root)
   const {digest,sourceDigest} = coverage
   if (!hex.test(digest) || !hex.test(sourceDigest)) return report('damaged')
@@ -218,7 +234,8 @@ export function checkSurvey(root:string,coverage:SurveyCoverage,prepared?:Return
     if (sources.sourceDigest!==sourceDigest) return report('stale')
     verify(entries,sources.files)
   }
-  for (const {area,state,path,reason} of entries) {
+  for (const {area,state,path,reason,detail} of entries) {
+    if (detail && (state==='source-checked'||state==='unresolved')) details?.set(area.id,detail)
     area.state=state
     area.path=path
     if (reason) area.reason=reason

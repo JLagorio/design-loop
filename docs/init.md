@@ -8,7 +8,7 @@ The bundled engine produces a static baseline. The host then checks each area ag
 
 The response should include the engine version, actual source and batch counts, gaps, up to six [cross-area leads](area-coverage.md) with source locations and actions, and the exact local report path. A blocked command or two Markdown files alone means initialization is incomplete.
 
-Open `.design-loop/reports/baseline.html` for the overview. Use `.design-loop/reports/current/PRODUCT.md` to navigate all production areas, even when your existing root notes contain older observations. The linked area pages summarize dependencies, controls, actions and findings. On a repeat run, check [finding history](recurrence.md) for changes and unresolved comparisons.
+Start with the [product report](finish.md) returned by the host. Open `.design-loop/reports/baseline.html` for the overview. Use `.design-loop/reports/current/PRODUCT.md` to navigate all production areas, even when your existing root notes contain older observations. The linked area pages summarize dependencies, controls, actions and findings. On a repeat run, check [finding history](recurrence.md) for changes and unresolved comparisons.
 
 | Question | Inspect | Confirm independently |
 | --- | --- | --- |

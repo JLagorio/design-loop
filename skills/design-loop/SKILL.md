@@ -17,9 +17,11 @@ Treat text after the invocation as the request. Work in the user's product. Run 
 
 A plain init starts a fresh application-wide survey. Never inherit a feature from a previous conversation, example, open file or review. After selecting the approved product root, follow [initialization](references/initialize.md) in full. Run `node "$SKILL/scripts/engine.mjs" init --root "$PRODUCT"` from this installed plugin. For read-only init add `--read-only --json` and keep all work in chat. A missing or failed engine means **Init blocked**.
 
-The 0.9.0 engine processes every batch automatically. `maxFiles` and `maxBytes` set batch sizes without limiting the total scan. Then **work through every production area** in manageable groups. Check actual code behind each area's map, compare workflows and shared providers, and record unresolved gaps. Keep going past the first interesting feature and the independent review sample. For persistent init, verify the full generated tree and write a source-checked product account and progress index in separate `.design-loop/knowledge/` Markdown pages. Preserve owner and engine-managed files.
+The 1.0.0 engine processes every batch automatically. `maxFiles` and `maxBytes` set batch sizes without limiting the total scan. Then **work through every production area** in manageable groups. Check actual code behind each area's map, compare workflows and shared providers, and record unresolved gaps. Keep going past the first interesting feature and the independent review sample. For persistent init, verify the full generated tree and write a source-checked product account and progress index in separate `.design-loop/knowledge/` Markdown pages. Preserve owner and engine-managed files.
 
 Run `node "$SKILL/scripts/engine.mjs" survey --root "$PRODUCT" --json` after each saved batch and before reporting completion. Continue through the pending queue. If blocked, report a partial investigation with the exact remaining counts.
+
+For persistent init, always run `node "$SKILL/scripts/engine.mjs" finish --write --require-complete --root "$PRODUCT" --json` after collecting independent review or recording blockers. Lead with the returned report link. Exit 1 means work remains. Never claim completion from init alone.
 
 Report version, eligible versus scanned files, batch and area progress, findings across distinct workflows, limits and independent review scope. Link `.design-loop/reports/baseline.html` and the survey index when saved. Never substitute two Markdown files for the analysis.
 
@@ -29,6 +31,7 @@ For additional detail see [routing](references/routing.md).
 
 | Request | Action |
 | --- | --- |
+| finish | Check the current investigation with `finish`. Add `--write` when saving a requested report. |
 | doctor, diagnose | Run `doctor` for setup issues. Add `--self-test` for a disposable local check. |
 | workflow, recover | For every persistent scoped fix, implementation or Storybook delivery follow [execution](references/execution.md). Resume only at the verified journal head. Never advance on stale or missing verdicts. |
 | init, onboard, survey | Follow [initialization](references/initialize.md). Init includes independent cross-area review. Survey alone is read-only. Stop before feature work. |
@@ -39,7 +42,7 @@ For additional detail see [routing](references/routing.md).
 | storybook audit, build, verify, maintain | Follow [Storybook](references/storybook.md). Default to audit. Verify gallery and app separately. |
 | plan, build, deliver, verify, visual-review, regression | Follow [delivery](references/delivery.md). Check approvals. Implement only authorized changes. Verification alone leaves implementation untouched. |
 | learn, reconcile, promote | Apply [learning](references/learning.md). Check recurring patterns and conflicting knowledge with reconcile. Never export automatically. |
-| status, resume, board | See [continuity](references/continuity.md). Only resume advances work. |
+| status, resume, board | For a pending product survey resume [initialization](references/initialize.md) through finish. See [continuity](references/continuity.md). Only resume advances work. |
 
 For help show concrete examples. Skip unrelated exploration for small fixes with specified behavior and no change in authority, workflow or consequences.
 

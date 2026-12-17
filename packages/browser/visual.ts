@@ -59,9 +59,21 @@ function measure({scope,focus}:{scope:string;focus:boolean}) {
       // when diagnosing clipping, since they can intentionally host long lists.
       let x0=left,y0=top,x1=right,y1=bottom;
       let clipped=false;
+      // Fixed overlays escape intervening scrollers up to their fixed-position
+      // containing block. A transform or paint containment can re-anchor them.
+      let fixed=style.position==='fixed';
       for (let parent=node.parentElement;parent && parent!==document.body;parent=parent.parentElement) {
         const ancestor=getComputedStyle(parent);
         if (ancestor.display==='contents' || ancestor.display==='inline') continue;
+        if (fixed) {
+          const anchor=[ancestor.transform,ancestor.perspective,ancestor.filter,ancestor.backdropFilter,
+            ancestor.translate,ancestor.scale,ancestor.rotate].some(value=>value && value!=='none') ||
+            /(^| )(paint|layout|strict|content)( |$)/.test(ancestor.contain) ||
+            ancestor.contentVisibility==='auto' ||
+            ancestor.willChange.split(',').some(prop=>['transform','perspective','filter','backdrop-filter','translate','scale','rotate'].includes(prop.trim()));
+          if (!anchor) continue;
+        }
+        fixed=ancestor.position==='fixed';
         const bounds=parent.getBoundingClientRect();
         if (ancestor.overflowX!=='visible') {
           if (x1>x0 && /^(hidden|clip)$/.test(ancestor.overflowX) && (x0<bounds.left-1||x1>bounds.right+1)) clipped=true;

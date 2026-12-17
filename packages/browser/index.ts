@@ -146,13 +146,16 @@ const roles = ['button', 'link', 'checkbox', 'radio', 'switch', 'textbox', 'sear
 
 async function runCase(
   browser: Browser, build: string, target: Target, item: BrowserCase, timeout: number,
-  report: Report, story: boolean, hints:Parameters<typeof linkHints>[1], keyboard?:boolean,
+  publish: Report, story: boolean, hints:Parameters<typeof linkHints>[1], keyboard?:boolean,
   journey?: Journey, axe?: string, snapshots?: Awaited<ReturnType<typeof evidence>>,
 ) {
   const context = await browser.newContext({
     viewport: { width: item.width, height }, locale: 'en-US', timezoneId: 'UTC', colorScheme: 'light',
     reducedMotion: 'reduce', deviceScaleFactor: 1, serviceWorkers: 'block', acceptDownloads: false,
   });
+  const stopped = new AbortController();
+  const report: Report = (...args) => { if (!stopped.signal.aborted) publish(...args); };
+  const deadline = new Error('Timed out after ' + timeout + 'ms');
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     if (!context.routeWebSocket) throw new Error('Update Playwright to a version with WebSocket routing');
@@ -172,10 +175,11 @@ async function runCase(
       const url = new URL(path, origin);
       if (story) url.search = new URLSearchParams({ id: target.id, viewMode: 'story' }).toString();
       await page.goto(url.href);
+      stopped.signal.throwIfAborted();
       if (story && !await waitForStory(page, target, item, report)) return;
       if (journey) {
         item.journey={digest:journey.digest,steps:[],passed:false};
-        await replay(page,journey,item.journey);
+        await replay(page,journey,item.journey,stopped.signal);
       }
       const scope = story ? '#storybook-root' : '';
       const root = page.locator(scope || 'body');
@@ -226,6 +230,7 @@ async function runCase(
       if (axe) await accessibility(page, scope, axe, item, report);
       if (snapshots) {
         const image = await page.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide', scale: 'css' });
+        stopped.signal.throwIfAborted();
         const { name, diff } = await snapshots.record(item.id, item.width, image);
         item.screenshot = name;
         if (diff) {
@@ -235,23 +240,31 @@ async function runCase(
         }
       }
       // Tab traversal may change UI state. Keep it after the static capture.
-      if (keyboard) await measured.keyboard();
+      if (keyboard && !stopped.signal.aborted) await measured.keyboard();
     };
     await Promise.race([
       inspectPage(),
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('Timed out after ' + timeout + 'ms')), timeout);
+        timer = setTimeout(() => reject(deadline), timeout);
       }),
     ]);
   } catch (error) {
+    const timedOut = error===deadline || (error instanceof Error && error.name==='TimeoutError');
     if (item.journey && !item.journey.passed) {
-      const n=item.journey.steps.length;
-      report('journey.failed','Journey stopped at step '+n+' ('+item.journey.steps.at(-1)?.action+'). Check the approved target and UI state.');
-    } else report('browser.incomplete', error instanceof Error ? error.message : 'Page inspection failed');
+      const step='step '+item.journey.steps.length+' ('+item.journey.steps.at(-1)?.action+')';
+      if (timedOut) report('journey.timeout','Journey timed out at '+step+'. Case budget was '+timeout+' ms.');
+      else report('journey.failed','Journey stopped at '+step+'. Check the approved target and UI state.');
+    } else if (timedOut) report('browser.timeout','Page inspection timed out. Case budget was '+timeout+' ms.');
+    else report('browser.incomplete', error instanceof Error ? error.message : 'Page inspection failed');
+    // Promise.race leaves the other operation running. Detach the failed case
+    // before context.close() can unblock pending actions or emit late events.
+    stopped.abort();
+    return structuredClone(item);
   } finally {
     clearTimeout(timer);
     await context.close();
   }
+  return item;
 }
 
 export async function inspect(root: string, opts: BrowserOptions = {}): Promise<BrowserReport> {
@@ -284,7 +297,7 @@ export async function inspect(root: string, opts: BrowserOptions = {}): Promise<
   if (opts.html && !journey) limits.push('Initial HTML state only. Hydration and interactions are unverified.');
   if (!axe) limits.push('axe-core was not requested. Accessible name checks cover common control roles.');
   if (!paths?.source) limits.push('No visual baseline compared.');
-  const browser = await driver.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  const browser = await driver.launch({ args: ['--disable-partial-raster'], executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   try {
     const snapshots = paths && await evidence(paths, {
       ...(journey ? {journey:journey.digest} : {}),
@@ -298,13 +311,12 @@ export async function inspect(root: string, opts: BrowserOptions = {}): Promise<
           id, width, ok: true, play: opts.html ? 'not-applicable' : 'unverified', axe: opts.axe ? 'unverified' : 'skipped',
         };
         if (target.sourceHint) item.storySourceHint=target.sourceHint;
-        cases.push(item);
         const report: Report = (rule, detail, severity = 'error', node) => {
           if (severity === 'error') item.ok = false;
           const message = detail.replace(/[\r\n]+/g, ' ').slice(0, 400);
           findings.push({ rule, severity, file: join(folder, target.file), line: 1, id, width, message, ...(node?{selector:node.selector}:{}) });
         };
-        await runCase(browser, build, target, item, timeout, report, !opts.html, hints, opts.keyboard, journey, axe, snapshots);
+        cases.push(await runCase(browser, build, target, item, timeout, report, !opts.html, hints, opts.keyboard, journey, axe, snapshots));
       }
     }
     const ok = cases.every(item => item.ok);

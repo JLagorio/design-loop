@@ -14,7 +14,7 @@ Apply the [scope checks](discovery.md). Resolve SKILL to the installed directory
 node "$SKILL/scripts/engine.mjs" init --root "$PRODUCT"
 ```
 
-For read-only init run the same command with `--read-only --json`. Use the returned `areas`, `coverageDetail`, `workflow`, `changes` and permitted source reads in place of saved files below. Keep progress, notes and independent review in chat. Skip all writes, captures and packet creation. Say that no files were written. If the installed command is missing, older than 0.5.0 or fails, say **Init blocked**. Explain the concrete cause and recovery. Never substitute templates or a previous run for a missing result.
+For read-only init run the same command with `--read-only --json`. Use the returned `areas`, `coverageDetail`, `workflow`, `changes` and permitted source reads in place of saved files below. Keep progress, notes and independent review in chat. Skip all writes, captures and packet creation. Say that no files were written. If the installed command is missing, older than 1.0.0 or fails, say **Init blocked**. Explain the concrete cause and recovery. Never substitute templates or a previous run for a missing result.
 
 For persistent init verify the returned files on disk under `.design-loop/`. Git's changes view may omit ignored files and empty directories.
 
@@ -88,7 +88,15 @@ The host launches reviewers. Give each only their own packet and authorized raw 
 
 The independent sample spans **up to 32 files**. Check `reviewSample` in the saved coverage ledger and use `status` for live receipts. It never limits the static pass or the host's area queue. Report sampled files and areas separately from cases actually reviewed. A receipt covers only the bound subject and cases. Check material synthesis claims outside that sample separately with an independent reviewer or label them pending. If reviewers or a trusted preview are unavailable, leave the corresponding checks open. A sampled verdict cannot certify the application.
 
-## 5. Return an application-wide result
+## 5. Publish the product report and return an application-wide result
+
+For persistent init, including partial runs, execute the final check after saving progress and collecting any available reviewers.
+
+```sh
+node "$SKILL/scripts/engine.mjs" finish --root "$PRODUCT" --write --require-complete --json
+```
+
+Lead with the exact returned `report` path. Inspect the saved report, spot-check source accounts and confirm totals against `survey`. Exit 1 means the investigation or independent sample is still open. Continue actionable areas. When blocked, name the blocker and outstanding counts. Exit 2 means the report could not be trusted or written. Resolve the cause and retry within scope. A report with a verified sample still requires separate runtime checks. Never run this publication step for read-only init.
 
 Lead with version, batches, scanned versus eligible files, omissions and the exact report path when saved. State source-checked, unresolved, pending, stale and invalid area counts against the total. Link the survey index and coverage ledger. Explain the product and compare distinct workflows, including a quieter area where possible. Give up to six diverse priorities with source locations, consequences, counterevidence and the next useful check. Call out any additional severe issue. Include reuse, CSS, architecture, design quality, recurrence and Storybook where relevant. Distinguish static evidence, rendered observations and independent verdicts. Recommend the next investigation and stop before feature work.
 

@@ -1,29 +1,28 @@
-# Verification report · 0.5.0 beta
+# Verification report · 1.0.0
+
+This is a release of the local plugin, its bundled engine and its host procedures. An application being reviewed can have failed checks when the plugin works correctly.
 
 ## What was exercised
 
-| Check | Result |
-| --- | --- |
-| Clean install and build | The Linux run used Node 24.24.0, offline dependencies, strict TypeScript checks and a byte-for-byte bundle check. All 246 tests passed, including Chromium, with zero skips. |
-| Native clients | Local plugin installs passed in Codex CLI, Claude Code, Gemini CLI and Antigravity. Each installed engine processed a three-file input in three batches, preserved existing notes and reported the host survey pending. A disposable Codex marketplace upgraded from 0.4.1 to 0.5.0. |
-| Standalone engine | All eight synthetic evaluation scenarios passed on Node 22.18.0 and 24.24.0. |
-| Source traversal | Separate synthetic tests exercised 8,201 entries in one directory, depth 60, UTF-16 with byte order marks, literal NUL separators, binary omissions, oversized files and changes between batches. |
-| Cross-file links | A synthetic desktop screen linked a handler to an alias, a native command candidate and a test across one-file batches. A separate state navigation test distinguished screen selections from URLs. |
-| Survey integrity | Tests covered valid citations, stale baselines, repeated text, unsafe paths, out-of-range lines and conflicting accounts. These checks validate references and record structure. Only a reviewer can assess the reasoning. |
-| Repeat and upgrade | Tests covered legacy SQLite, untouched reruns, alias-only changes, recurrence after reverting source, missing outputs, human notes, rollbacks and stale generated pages. |
-| Rendered example | The bundled Storybook example passed its browser, keyboard, retry, axe and visual comparison checks at 375 and 1280 CSS pixels. Both visual runs covered 14 cases. |
+| Boundary | Test | Result |
+| --- | --- | --- |
+| Packaging | Build the distributable from the locked checkout. Check TypeScript, the generated bundle and notices. | Linux, Node 24, Chromium, and eight deterministic product scenarios. See the [workflow](../.github/workflows) for the exact commands. |
+| Installation | Install in temporary native profiles for Codex CLI, Claude Code, Gemini CLI and Antigravity. Use the installed engine against a disposable product export after a prior baseline. | All four agreed on the product digest, retained owner notes and reused the unchanged index. Empty surveys stayed open even though indexing had finished. |
+| Invocation | Submit real CLI turns with fixed loopback responses. | Codex, Claude and interactive Gemini received the entire skill body. Antigravity was verified through discovery and the installed executable. Authenticated inference and graphical clients remain outside these tests. |
+| Application breadth | Place a styled native control in the final batch of a multi-app synthetic fixture with a shared control behind a workspace barrel. | All 291 sources in 43 batches were indexed. All 66 production pages were generated. The 32-file review sample left the rest of the survey queue intact. A repeat reused all 291 entries. |
+| Linked evidence | Edit a shared control used by a routed screen with a locally declared helper. | The screen retained its default export name, traces agreed with their area pages and change impact included imported and route-visit tests. |
+| Mixed stacks | Use blank, SwiftUI, Vue, malformed TSX and mixed-style projects. | Unsupported or partial work cannot close the strict report check. A stale revision requires refreshing init. |
+| Browser | Exercise a real static gallery, a negative visual control, and a generated isolated component at 375 and 1280 CSS pixels. | The example matched 14 captures. The deliberately changed header produced a single difference. The separate component matched eight captures. A different component passed interactions while overflowing at a narrow width and failing a contrast check. |
+| Recovery | Remove a reviewer packet, change a bound input, and restore a matching prior state. | A missing assignment was restored. The workflow remained open without receipts. Reverting a plugin requires the matching local state as described in [rollback](rollback.md). |
+| Learning | Repeat a signal, remove it and introduce it again. Compare a shortcut to the original flow. | No automatic rule was adopted. A lower action count could not outweigh the declared focus-return requirement. |
+| Report | Save a partial report, inspect the live queue, submit independent results, edit evidence and attempt to reuse a stale result. | Pending assignments, blocked results and passed sample reviews stay distinct. A source report cannot grant runtime approval. |
 
-### Large synthetic application
-
-During development a separate reviewer ran the built 0.5.0 candidate against 6,107 eligible files totaling 69,912,188 bytes. All 24 source batches completed. A screen at position 6,103 linked to a shared control, a POST through an alias, two tests and a late stylesheet. An independent hash matched the complete inventory. A repeat reused the run without refreshing outputs. Changing an alias or the late CSS invalidated the baseline.
-
-The large fixture used mostly simple modules with filler comments. Its memory and duration do not predict those of a dense application. The engine bounds batches of source text. It still holds the working graph, findings, registry data and serialized outputs in memory, and must be able to parse the largest individual file.
-
-### What remains unproven
-
-Local client tests exercise installation, discovery and the executable. The host still has to invoke the right procedure, investigate each area, let independent reviewers work and report what remains. Natural-language activation across all clients, end-to-end desktop behavior and arbitrary application builds are outside the automated checks. Static links to tests do not establish that the tests ran or passed.
+The field trials used disposable copies. No target sources, names, screenshots, reports or decisions are needed to reproduce the public synthetic tests. Timing depends on the machine, file system, stack and host agent. The engine can reuse syntax while still regenerating cross-file analysis and checking managed state. An unchanged replay still checks file contents.
 
 ## Reproduce
+
+See [native profiles and optional turn checks](clients.md), [the offline report](finish.md) and [the supported release boundaries](roadmap.md). The standard test command includes conditional browser checks. Supply the built fixture and Chromium for full coverage.
+
 
 Run from a clean maintainer checkout. Browser tests use a trusted local example and an installed Chromium. For a managed browser, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to its approved executable instead of downloading one.
 
@@ -45,6 +44,30 @@ bash tests/hosts/codex.sh
 bash tests/hosts/claude.sh
 bash tests/hosts/google.sh
 ```
+
+## Historical results for 0.5.0
+
+
+| Check | Result |
+| --- | --- |
+| Clean install and build | The Linux run used Node 24.24.0, offline dependencies, strict TypeScript checks and a byte-for-byte bundle check. All 246 tests passed, including Chromium, with zero skips. |
+| Native clients | Local plugin installs passed in Codex CLI, Claude Code, Gemini CLI and Antigravity. Each installed engine processed a three-file input in three batches, preserved existing notes and reported the host survey pending. A disposable Codex marketplace upgraded from 0.4.1 to 0.5.0. |
+| Standalone engine | All eight synthetic evaluation scenarios passed on Node 22.18.0 and 24.24.0. |
+| Source traversal | Separate synthetic tests exercised 8,201 entries in one directory, depth 60, UTF-16 with byte order marks, literal NUL separators, binary omissions, oversized files and changes between batches. |
+| Cross-file links | A synthetic desktop screen linked a handler to an alias, a native command candidate and a test across one-file batches. A separate state navigation test distinguished screen selections from URLs. |
+| Survey integrity | Tests covered valid citations, stale baselines, repeated text, unsafe paths, out-of-range lines and conflicting accounts. These checks validate references and record structure. Only a reviewer can assess the reasoning. |
+| Repeat and upgrade | Tests covered legacy SQLite, untouched reruns, alias-only changes, recurrence after reverting source, missing outputs, human notes, rollbacks and stale generated pages. |
+| Rendered example | The bundled Storybook example passed its browser, keyboard, retry, axe and visual comparison checks at 375 and 1280 CSS pixels. Both visual runs covered 14 cases. |
+
+### Large synthetic application
+
+During development a separate reviewer ran the built 0.5.0 candidate against 6,107 eligible files totaling 69,912,188 bytes. All 24 source batches completed. A screen at position 6,103 linked to a shared control, a POST through an alias, two tests and a late stylesheet. An independent hash matched the complete inventory. A repeat reused the run without refreshing outputs. Changing an alias or the late CSS invalidated the baseline.
+
+The large fixture used mostly simple modules with filler comments. Its memory and duration do not predict those of a dense application. The engine bounds batches of source text. It still holds the working graph, findings, registry data and serialized outputs in memory, and must be able to parse the largest individual file.
+
+### Limits of the 0.5.0 run
+
+Local client tests exercise installation, discovery and the executable. The host still has to invoke the right procedure, investigate each area, let independent reviewers work and report what remains. Natural-language activation across all clients, end-to-end desktop behavior and arbitrary application builds are outside the automated checks. Static links to tests do not establish that the tests ran or passed.
 
 ## Historical results for 0.4.1
 

@@ -50,7 +50,7 @@ const run=(engine,...args)=>{
   const fd=openSync(file,'wx',0o600)
   try {
     const output=spawnSync(process.execPath,[engine,...args,'--root',app,'--json'],{cwd:app,stdio:['ignore',fd,'ignore']})
-    if (output.error || output.status!==0) throw Error('Installed engine did not complete '+args[0])
+    if (output.error || output.status!==(args.includes('--require-complete')?1:0)) throw Error('Installed engine did not complete '+args[0])
   } finally {closeSync(fd)}
   try {return JSON.parse(readFileSync(file,'utf8'))} finally {rmSync(file)}
 }
@@ -103,6 +103,16 @@ try {
     assert.ok(current.saved.run>old.saved.run)
     assert.ok(lstatSync(join(app,old.saved.archive.report)).isFile())
   }
+  const finish=run(installed,'finish','--write','--require-complete')
+  assert.equal(finish.ok,false)
+  assert.equal(finish.digest,current.digest)
+  assert.equal(finish.investigation,'partial')
+  assert.equal(finish.review.state,'pending')
+  assert.equal(finish.runtime,'not-assessed')
+  assert.equal(finish.survey['source-checked'],0)
+  assert.equal(finish.survey.pending,current.areas.length)
+  assert.ok(lstatSync(join(app,finish.report)).isFile())
+  assert.equal(finish.written,true)
   const again=performance.now()
   const repeat=run(installed,'init')
   const warmMs=Math.round(performance.now()-again)
@@ -115,7 +125,7 @@ try {
   const appSummary={host,from:old?.engine,version:current.engine,sourceFiles:exported.files,
     scanned:current.coverageDetail.scannedFiles,omitted:current.coverageDetail.skippedFiles,batches:current.coverageDetail.batches.length,
     areas:current.areas.length,pending:status.survey.counts.pending,states:routes.stateTransitions.length,urls:routes.routes.length,
-    patterns:live.patterns.length,active:live.stats.active,traces:current.workflow.traces.length,reused:repeat.indexing.reused,firstMs,warmMs,unchanged:true,digest:current.digest}
+    investigation:finish.investigation,review:finish.review.state,gate:1,patterns:live.patterns.length,active:live.stats.active,traces:current.workflow.traces.length,reused:repeat.indexing.reused,firstMs,warmMs,unchanged:true,digest:current.digest}
   console.log('PILOT '+JSON.stringify(appSummary))
 } finally {
   rmSync(app,{recursive:true,force:true})

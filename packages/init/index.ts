@@ -107,6 +107,7 @@ export async function initialize(root:string, readOnly = false, onBatch?:ScanOpt
   ranked.sort((a,b)=>rank(a)-rank(b) || (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line-b.line))
   const breadth = planBreadth(sources.files,snapshot,ranked)
   const {areas,top,findings} = breadth
+  for (const trace of workflow.traces) trace.area=breadth.areaByFile.get(trace.file)??trace.area
   const coverageDetail = sources.coverage
   const {stack,appRoots,backend,storybook} = project
   const {blockers:_, ...original} = snapshot.counts
@@ -164,6 +165,14 @@ export async function initialize(root:string, readOnly = false, onBatch?:ScanOpt
   const previous = await readRecurrence(root)
   const {history,report:changes} = compareFindings(data,sources.files,previous)
   const {revision,delta}=await sourceDelta(root,digest,project.digest,sources,snapshot,breadth.areaByFile,previous?.digest)
+  // Imported tests appear in the reverse graph. Browser tests often visit a route without importing it.
+  if (delta.mode==='compared') {
+    const touched=new Set(delta.affected)
+    const tests=new Set(delta.tests)
+    for (const trace of workflow.traces) if (touched.has(trace.file))
+      for (const check of trace.tests) if (check.match==='route-visit') tests.add(check.file)
+    delta.tests=[...tests].sort()
+  }
   const learning = recommendations(root,data,changes)
   const result = {...data,learning,delta,indexing:index.stats,workflow,changes,coverage,coverageDetail,areas,top,reviewId:review.id,readOnly}
   const verify = () => {
@@ -239,7 +248,7 @@ export function describe(data:Awaited<ReturnType<typeof initialize>>) {
       'Product map · '+qty(data.saved.files.length,'file')+' and '+data.saved.state+
         (data.saved.preserved.length ? ' · Preserved owner notes '+data.saved.preserved.join(', ') : ''),
       'Current notes · '+data.saved.notes+' · '+data.areas.length+' area pages',
-      'Static baseline saved. Run survey for pending product investigation. Independent review and rendered checks are separate.',
+      'Static baseline saved. Run survey for pending product investigation. Collect independent reviews, then run finish --write --require-complete. Check rendering separately.',
       'Design system · .design-loop/design-system/catalog.json · Storybook plan · .design-loop/storybook/plan.json',
       'Workflow traces · '+data.saved.traces,'Finding history · '+data.saved.recurrence,
       'Coverage · '+data.saved.coverage,'Baseline · '+data.saved.baseline,'Inventory · '+data.saved.graph,'Profile · '+data.saved.profile,

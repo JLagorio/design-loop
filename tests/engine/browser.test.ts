@@ -91,6 +91,62 @@ test('allows tiny edge noise only when both pixel count and intensity are within
   assert.equal(difference(before, after, Pixels).changed, true);
 });
 
+test('a late journey completion cannot change the failed step while closing the browser', async t => {
+  const project = await temporary(t);
+  await mkdir(join(project, 'dist'));
+  await writeFile(join(project, 'dist/index.html'), '<main>Fixture</main>');
+  await writeFile(join(project, 'steps.json'), JSON.stringify({
+    version: 1, steps: [{ press: 'Escape' }, { visible: { testId: 'private-identifier' } }],
+  }));
+  // A pending operation resolves only after the deadline wins and starts
+  // closing the context. No race between two wall-clock sleeps is involved.
+  const driver = join(project, 'node_modules/playwright-core');
+  await mkdir(driver, { recursive: true });
+  await writeFile(join(driver, 'index.js'), `
+    exports.chromium = { launch: async () => ({
+      close() {},
+      newContext({viewport:{width}}) {
+        let finish, onError;
+        const pending = new Promise(resolve => { finish = resolve; });
+        const page = {
+          setDefaultTimeout() {}, goto() {}, keyboard: { press() {} },
+          on(event, callback) { if (event === 'pageerror') onError = callback; },
+          getByTestId(id) {
+            return { waitFor() {
+              if (width === 1280) return pending;
+              if (width === 375) throw Object.assign(Error(id), {name: 'TimeoutError'});
+              if (width === 480) throw Error(id);
+            } };
+          },
+          locator() { return { waitFor: () => pending }; },
+        };
+        return {
+          routeWebSocket() {}, route() {}, newPage: () => page, on() {},
+          async close() {
+            finish();
+            onError(Error('late exception'));
+            await new Promise(resolve => setImmediate(resolve));
+          },
+        };
+      },
+    }) };
+  `);
+  const report = await inspect(project, {
+    build: 'dist', html: 'index.html', journey: 'steps.json', widths: [1280, 375, 480, 720], timeoutMs: 30,
+  });
+  assert.equal(report.ok, false);
+  assert.deepEqual(report.findings.map(f => f.rule), ['journey.timeout', 'journey.timeout', 'journey.failed', 'browser.timeout']);
+  assert.doesNotMatch(JSON.stringify(report), /private-identifier|late exception/);
+  for (const [i, item] of report.cases.entries()) {
+    assert.equal(item.ok, false);
+    // At 720px the journey finished. A subsequent page check timed out.
+    const complete = item.width === 720;
+    assert.equal(item.journey?.passed, complete);
+    assert.deepEqual(item.journey?.steps, [{ action: 'press', passed: true }, { action: 'visible', passed: complete }]);
+    if (!complete) assert.match(report.findings[i].message, /step 2 \(visible\)/);
+  }
+});
+
 const fixture = process.env.BROWSER_FIXTURE && resolve(process.env.BROWSER_FIXTURE);
 const integration = { skip: !fixture && 'Set BROWSER_FIXTURE to a built copy of examples/storybook' };
 const ready = 'repair-desk-technician-assignment--ready';

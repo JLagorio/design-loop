@@ -46,7 +46,7 @@ export async function loadJourney(project:string,file:string):Promise<Journey> {
   }
   return {digest:createHash('sha256').update(raw).digest('hex'),steps};
 }
-export async function replay(page:Page,journey:Journey,result:JourneyResult) {
+export async function replay(page:Page,journey:Journey,result:JourneyResult,signal?:AbortSignal) {
   for (const step of journey.steps) {
     const current={action:step.action,passed:false};
     result.steps.push(current);
@@ -58,14 +58,18 @@ export async function replay(page:Page,journey:Journey,result:JourneyResult) {
         if (step.action==='click') await locator.click();
         else if (step.action==='focused') {
           await locator.waitFor({state:'visible'});
+          signal?.throwIfAborted();
           if (!await locator.evaluate(el=>el.matches(':focus'))) throw Error('Expected focus');
         } else await locator.waitFor({state:step.action});
       }
-      current.passed=true;
-    } catch {
+    } catch (error) {
       // Do not expose locator input or Playwright's captured snippet.
-      throw Error('Journey failed at step '+result.steps.length+' ('+step.action+'). Check the approved action, target and resulting UI.');
+      const failure=Error('Journey failed at step '+result.steps.length+' ('+step.action+'). Check the approved action, target and resulting UI.');
+      if (error instanceof Error && error.name==='TimeoutError') failure.name='TimeoutError';
+      throw failure;
     }
+    signal?.throwIfAborted();
+    current.passed=true;
   }
   result.passed=true;
 }

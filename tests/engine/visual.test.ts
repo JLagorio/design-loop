@@ -126,3 +126,20 @@ test('journey replays local interactions before capture and binds visual baselin
   assert.equal(failed.cases[0].journey?.steps[0].passed,false);
   assert.equal((await readdir(join(dir,'failed'))).includes('manifest.json'),false);
 });
+
+test('fixed overlays escape scroller clipping unless a containing block traps them',integration,async t=>{
+  const root=fixture!,build=await temporary(t,root);
+  await writeFile(join(build,'index.html'),`<style>
+    section {width:42px;height:40px;overflow:hidden}
+    button {width:90px;height:32px}
+    .overlay {position:fixed;top:2px;left:90px}
+    .anchored {transform:translateZ(0)}
+  </style>
+  <section><div class="overlay"><button>Free</button></div></section>
+  <section class="anchored"><div class="overlay"><button>Trapped</button></div></section>`);
+  const result=await inspect(root,{build:relative(root,build),html:'index.html',keyboard:true,widths:[375]});
+  const controls=result.cases[0].visual!.controls;
+  assert.equal(controls.length,2);
+  assert.equal(controls[0].signals.includes('clipped'),false);
+  assert.equal(controls[1].signals.includes('clipped'),true);
+});

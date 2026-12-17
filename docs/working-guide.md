@@ -46,7 +46,8 @@ Ask the installed skill to “Initialize this workspace, including the shared pa
 1. Compare eligible, scanned and omitted files in `.design-loop/audits/coverage.json`. The engine continues through all batches. The default 256 files or 8 MiB sets the size of one batch. Larger files run individually.
 2. Open `.design-loop/reports/baseline.html` and `.design-loop/reports/current/PRODUCT.md`. Follow links to at least two different production areas and a shared component. Check [area coverage](area-coverage.md) if a screen is missing.
 3. Pick a user action and follow its [workflow trace](workflow-traces.md). Ask an independent reviewer to verify the rendered outcome, failure path and test assertions. The 32-file review sample can leave other areas unverified.
-4. After the next change, run init again. Check [finding history](recurrence.md) to see which observations persist or reappear. Confirm any apparent fix in the product.
+4. Open the [product report](finish.md) at the returned path. If the session ended early ask to resume the product survey through finish. Check remaining areas and review status separately.
+5. After the next change, run init again. Check [finding history](recurrence.md) to see which observations persist or reappear. Confirm any apparent fix in the product.
 
 ## Where things live
 

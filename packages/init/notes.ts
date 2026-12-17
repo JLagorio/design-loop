@@ -71,9 +71,7 @@ function nativeSite(call:NativeCall,source:(site:Site)=>string) {
 }
 
 function entryName(t:WorkflowTrace) {
-  const stem=t.file.split('/').pop()!.replace(/\.[^.]+$/,'').toLowerCase()
-  const screen=t.screens.find(s=>s.toLowerCase()===stem) ??
-    t.screens.find(s=>/(Page|View|Form|Screen|Dialog|Wizard)$/.test(s)) ?? t.screens[0]
+  const screen=t.screens[0]
   return join([names(t.routes,2),screen?code(screen):''])
 }
 function actionName(e:Event) {
@@ -282,7 +280,7 @@ function indexNotes(data:Baseline, snapshot:Snapshot, project:ReturnType<typeof 
       else unresolved.push(t)
     }
     if (unresolved.length) rows.push('### Entry modules without a resolved interaction\n\n'+
-      bullets(unresolved.map(t=>join([names(t.routes),names(t.screens),link(t)]))))
+      bullets(unresolved.map(t=>join([entryName(t),link(t)]))))
     return rows.join('\n\n')
   }
   function main():Record<string,string> {

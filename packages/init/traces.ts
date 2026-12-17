@@ -213,8 +213,10 @@ function inspect(file:string,source:string,routePaths:Set<string>,target:(name:s
         if (to && name) facts.imports.set(s.local.name,{file:to,line:line(s),name})
       }
     } else if (top.type==='ExportDefaultDeclaration') {
-      const value = top.declaration
-      const name = id(value) || (value.type==='FunctionDeclaration' && id(value.id)) || 'default'
+      let value:Node = top.declaration
+      while (value.type==='TSAsExpression' || value.type==='TSSatisfiesExpression' ||
+          value.type==='TSTypeAssertion' || value.type==='TSNonNullExpression') value=value.expression
+      const name = id(value) || ((value.type==='FunctionDeclaration' || value.type==='ClassDeclaration') && id(value.id)) || 'default'
       facts.exports.set('default',{file,name,line:line(top)})
     } else if (top.type==='ExportAllDeclaration' && top.exportKind!=='type') {
       const to = target(top.source.value)
@@ -225,7 +227,7 @@ function inspect(file:string,source:string,routePaths:Set<string>,target:(name:s
       for (const s of top.specifiers) if (s.type==='ExportSpecifier' && s.exportKind!=='type' && id(s.local) && id(s.exported))
         facts.exports.set(id(s.exported),{file:to,line:line(s),name:id(s.local)})
       const value=top.declaration
-      if (value?.type==='FunctionDeclaration' && value.id)
+      if ((value?.type==='FunctionDeclaration' || value?.type==='ClassDeclaration') && value.id)
         facts.exports.set(value.id.name,{file,name:value.id.name,line:line(value)})
       if (value?.type==='VariableDeclaration') for (const decl of value.declarations)
         if (id(decl.id)) facts.exports.set(id(decl.id),{file,name:id(decl.id),line:line(decl)})
@@ -336,7 +338,7 @@ const next = (previous:Step,file:string):Step=>file===previous.file?previous:{fi
 function resolveBinding(modules:Map<string,Facts>,start:Step,symbol:string) {
   const todo = [{step:start,name:symbol}]
   const seen = new Set<string>()
-  let found:{step:Step,body?:Call}|undefined
+  let found:{step:Step,name:string,body?:Call}|undefined
   for (const {step,name} of todo) {
     const key=step.file+'\0'+name
     if (seen.has(key)) continue
@@ -351,11 +353,29 @@ function resolveBinding(modules:Map<string,Facts>,start:Step,symbol:string) {
     const imported=exp.file===step.file ? facts.imports.get(exp.name) : exp
     if (imported) todo.push({step:next(step,imported.file),name:imported.name})
     else {
-      if (found && found.step.file!==step.file) return
-      found={step,body:facts.functions.get(exp.name) ?? undefined}
+      if (found && (found.step.file!==step.file || found.name!==exp.name)) return
+      found={step,name:exp.name,body:facts.functions.get(exp.name) ?? undefined}
     }
   }
   return found
+}
+
+// Resolve a file-routed page by its default binding before considering local
+// helper names. The registry still lists every declaration in source order.
+function screenNames(file:string,modules:Map<string,Facts>,declarations:Map<string,Named[]>,page:boolean) {
+  const local=(declarations.get(file) ?? []).map(site=>site.name)
+  if (modules.get(file)?.exports.has('default')) {
+    const binding=resolveBinding(modules,{file},'default')
+    if (binding && (page || binding.step.file===file) &&
+        declarations.get(binding.step.file)?.some(site=>site.name===binding.name))
+      return [binding.name,...local.filter(name=>name!==binding.name)]
+    // An anonymous or unresolved page gets its route as the heading. Naming
+    // an unrelated button here would imply that it owns the entire page.
+    if (page) return []
+  }
+  const stem=file.split('/').pop()!.replace(/\.[^.]+$/,'').toLowerCase()
+  const first=local.find(s=>s.toLowerCase()===stem) ?? local.find(s=>/(Page|View|Form|Screen|Dialog|Wizard)$/.test(s))
+  return first ? [first,...local.filter(name=>name!==first)] : local
 }
 
 function traceCalls(modules:Map<string,Facts>,start:Step,handler:Facts['handlers'][number],trace:WorkflowTrace) {
@@ -475,9 +495,10 @@ export function traceWorkflows(files:Map<string,string>,snapshot:Snapshot):Workf
   for (const file of [...entries].sort(order)) {
     const screens=declarations.get(file) ?? []
     const localRoutes=routesByFile.get(file) ?? []
+    const page=localRoutes.some(route=>route.origin==='app-convention' || route.origin==='pages-convention')
     const trace:WorkflowTrace={
       file,line:localRoutes[0]?.line ?? screens[0]?.line ?? modules.get(file)?.handlers[0]?.site.line ?? 1,
-      area:sourceArea(file),routes:localRoutes.map(r=>r.path),screens:screens.map(s=>s.name),
+      area:sourceArea(file),routes:localRoutes.map(r=>r.path),screens:screenNames(file,modules,declarations,page),
       events:[],state:[],components:[],writes:[],nativeCalls:[],tests:[...tests.get(file)??[]],gaps:[]
     }
     const queue:Step[]=[{file}], visited=new Set([file]), emitted=new Set<Named>()
