@@ -244,3 +244,103 @@ test('linked dispatch roots and aliased evidence are rejected', { skip: process.
   linkSync(join(root, checks[0].evidence), file)
   assert.equal(run(true).state, 'blocked')
 })
+
+test('verify retains every original implementation case and exact outcome before dispatch', t => {
+  const { put, run, submit, db, root } = fixture(t, { kind: 'fix' })
+  for (const packet of run(true).packets) submit(packet)
+  assert.equal(run(true).ok, true)
+  const verify = { ...sample, id: 'check-retry', kind: 'verify', dependsOn: [sample.id] }
+  const [a, b] = sample.cases
+  for (const cases of [[a], [a, { ...b, id: 'replacement' }], [a, { ...b, expected: 'Button appears' }]]) {
+    put(input, { ...verify, cases })
+    const result = run(true)
+    assert.equal(result.state, 'blocked')
+    assert.match(result.issues.join(' '), /original case/)
+    assert.deepEqual(result.packets, [])
+    assert.equal(existsSync(join(root, '.design-loop/dispatch/check-retry')), false)
+  }
+  const extra = { id: 'S3', expected: 'Cancel preserves the draft' }
+  put(input, { ...verify, cases: [b, extra, a] })
+  for (const packet of run(true).packets) submit(packet)
+  assert.equal(run(true).ok, true)
+  assert.equal(db.gate(verify.id).checks.length, 6)
+  const original = db.review(sample.id)
+  original.checks[0].expected = 'Button appears'
+  put(receipt, original)
+  assert.throws(() => db.gate(sample.id), /packet cases/)
+})
+
+test('status survives new sessions and the repair limit follows the task across fresh IDs', t => {
+  const { root, run, put, submit } = fixture(t)
+  const status = () => new Records(root).status()
+  assert.deepEqual(status().dispatch, [])
+  for (const attempt of [0, 1, 2]) {
+    const id = 'retry-audit-' + attempt
+    put(input, { ...sample, id, attempt })
+    const [first, second] = run(true).packets
+    const row = () => status().dispatch.find(entry => entry.id === id)!
+    assert.equal(row().state, 'pending')
+    submit(first, 'blocked')
+    assert.equal(row().state, 'blocked')
+    submit(first, 'fail')
+    submit(second)
+    const state = attempt < 2 ? 'rework' : 'escalated'
+    assert.equal(run().state, state)
+    const marker = '.design-loop/dispatch/' + id + '/failure.json'
+    assert.equal(existsSync(join(root, marker)), false)
+    assert.deepEqual(run(true).written, [marker])
+    assert.deepEqual(run(true).written, [])
+    assert.equal(row().state, state)
+    assert.equal(row().attempt, attempt)
+    assert.equal(row().task, sample.task)
+    assert.equal(row().kind, sample.kind)
+    assert.deepEqual(status().reviews, [])
+    submit(first)
+    assert.equal(run(true).state, 'blocked')
+    assert.equal(row().state, state)
+    put(sample.files[0], 'working revision ' + attempt)
+    put(input, { ...sample, id: 'try-to-reset', cases: [{ id: 'different', expected: 'Easier' }] })
+    const retry = run(true)
+    assert.equal(retry.state, attempt < 2 ? 'blocked' : 'escalated')
+    assert.deepEqual(retry.written, [])
+  }
+  put(input, { ...sample, id: 'another-audit', task: 'different' })
+  assert.equal(run().state, 'pending')
+  put(input, { ...sample, id: 'another-kind', kind: 'fix' })
+  assert.equal(run().state, 'pending')
+})
+
+test('status distinguishes uncollected results, a stale packet and a current receipt', t => {
+  const { run, put, submit, db } = fixture(t)
+  const packets = run(true).packets
+  put(sample.files[0], 'different revision')
+  assert.equal(db.status().dispatch[0].state, 'blocked')
+  put(sample.files[0], 'export const retry = true')
+  for (const packet of packets) submit(packet)
+  assert.equal(db.status().dispatch[0].state, 'pending')
+  assert.equal(run(true).state, 'verified')
+  assert.deepEqual(db.status().dispatch, [])
+  assert.equal(db.status().reviews[0].state, 'current')
+})
+
+test('a v0.3 dispatch remains readable and its receipt can be collected idempotently', t => {
+  const { run, put, db, submit } = fixture(t)
+  const { packets, revision } = run(true)
+  const manifest = { id: sample.id, revision, roles: packets.map(packet => packet.role) }
+  put(dispatch + '/manifest.json', JSON.stringify(manifest, null, 2) + '\n')
+  assert.equal(db.status().dispatch[0].state, 'pending')
+  for (const packet of packets) submit(packet)
+  assert.equal(run(true).state, 'verified')
+  assert.deepEqual(run(true).written, [])
+  assert.equal(db.gate(sample.id).id, sample.id)
+})
+
+test('results returned from a read-only preview bind the exact packets when collected', t => {
+  const { root, run, submit, db } = fixture(t)
+  const { packets } = run()
+  for (const packet of packets) submit(packet)
+  assert.equal(run().state, 'verified')
+  assert.equal(existsSync(join(root, packets[0].packetPath)), false)
+  assert.equal(run(true).state, 'verified')
+  assert.ok(db.gate(sample.id).evidence.files.includes(packets[0].packetPath))
+})

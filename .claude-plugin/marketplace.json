@@ -1,7 +1,7 @@
 {
   "name": "design-loop",
   "owner": { "name": "Design Loop" },
-  "metadata": { "description": "A private collection of reusable product design and review tools." },
+  "metadata": { "description": "Product discovery, frontend audits and independent design review." },
   "plugins": [
     {
       "name": "design-loop",

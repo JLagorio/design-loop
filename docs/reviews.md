@@ -42,6 +42,8 @@ The following steps are for the coordinating agent. Set `SKILL` to the installed
 | `accessibility` | Keyboard path, focus, announcements, labels and zoom |
 | `storybook` | Fresh build, index, canvas, interactions and consumer parity under the [gallery protocol](../skills/design-loop/references/storybook.md) |
 
+For `verify`, copy every case ID and the exact expected outcome from **each** same-task `fix`, `build` or `storybook` receipt in `dependsOn`. Every role must cover that complete set. Reordering and adding cases is fine. Replacing “Retry saves the original draft once” with “The button appears” blocks dispatch even if the case ID stays unchanged. If the product owner changes the intended outcome, record that agreement and review the revised implementation under a fresh ID before verifying it. The same rule applies when reading existing receipts. Older receipts stay on disk and incomplete verification appears as `paused`.
+
 Preview the plan and inspect the returned assignments. When project writes are authorized, persist the packets.
 
 ```sh
@@ -112,7 +114,11 @@ Repeat the same review command with the same input. Inspect `assignments`, `issu
 | `escalated` | Stop automatic repair and present the smallest reproduction and unresolved decision. |
 | `verified` | All participants supplied passing, internally consistent results. Inspect the evidence and check the applicable owner gate. |
 
-The first review uses `attempt: 0`. Increment the count for each repair of that issue, carrying it across new IDs. A failure after attempt 2 escalates. The host tracks issue identity and the declared count.
+The first review uses `attempt: 0`. Each repair needs a fresh review ID and the next attempt number. The local budget follows the pair of `task` and `kind` across file edits, renamed cases and new review IDs. Use one stable task per issue. A failed second repair (attempt 2) escalates and ends automatic retries. For a genuinely different issue, start a different task.
+
+With `--write`, the coordinator records a failure in `.design-loop/dispatch/<id>/failure.json` once it accepts a failing result without a blocker. Preserve the dispatch directory across sessions. Changing a result to pass after a recorded failure cannot reopen the same review. Earlier v0.3 assignments without attempt metadata count as attempt 0 unless a failure record supplies the count.
+
+Run `node "$SKILL/scripts/records.mjs" status --root "$PRODUCT"` to resume. The `dispatch` list covers pending, blocked, rework and escalated assignments without passing receipts. A complete set of passing results remains pending until the coordinator validates and writes its receipt. The `reviews` list covers current and paused receipts. A later successful ID leaves earlier failed attempts visible as history. The reader stops above 500 unresolved dispatches to avoid silently skipping a failure.
 
 Only `verified` returns `ok: true`. With `--write`, a verified run adds a [compatible review receipt](../skills/design-loop/references/verification.md#persistent-receipts) at `.design-loop/reviews/<id>.json`. It binds the work, direct prerequisites, original result files and evidence. Use `records.mjs check ID` for the review and `records.mjs gate ID` for downstream use. An owner decision for options, design, a lesson or a transfer remains a separate explicit step.
 

@@ -6,12 +6,12 @@ Start from the user's question. Learn enough to explain a real task, where it ca
 
 | Request | Work | What changes |
 | --- | --- | --- |
-| Init | Establish the actor, outcome, vocabulary, constraints and one representative workflow. | Create missing product notes if requested. Reuse existing records. A second init leaves equivalent notes untouched. |
+| Init | [Run the installed engine](initialize.md). Establish the actor, outcome, vocabulary, constraints and one representative workflow. | Save the offline analysis and review plan, then add relevant product knowledge. Reuse existing records. A second init leaves equivalent notes untouched. |
 | Refresh | Recheck the specified area or the sources behind a stale claim. Follow changes into dependent workflows. | Update only affected, supported statements. Show the change and preserve owner decisions and dissent. |
 | Scoped audit | Investigate a task, surface or concern against explicit expectations. | Report findings in the conversation. Write a report only if requested. No fixes, memory updates or initialization. |
 | Drift check | Compare recorded intent and prior observations with current evidence. | Report deltas and affected work. Update records only when a refresh is requested. |
 
-In read-only mode, keep even init and refresh as proposed text in the response. Ordinary feature work can use these checks on demand without a separate onboarding ceremony.
+In read-only mode use `init --read-only` for a product-wide scan and keep proposed changes in the response. Ordinary feature work can use these checks on demand without a separate onboarding ceremony.
 
 ## Establish the boundary
 

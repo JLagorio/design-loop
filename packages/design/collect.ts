@@ -95,9 +95,11 @@ function inspectElement(file: string, el: JSXOpeningElement, add: (block: Block)
 }
 
 export function jsxBlocks(file: string, source: string, add: (block: Block) => void, report: Report) {
+  let found = false
   walk(parseSource(file, source), node => {
     if (node.type === 'JSXOpeningElement') inspectElement(file, node, add, report)
     if (node.type !== 'JSXElement' && node.type !== 'JSXFragment') return
+    found = true
     // Sibling headings only. Separate components and conditional branches do
     // not imply a rendered sequence.
     let last = 0
@@ -112,4 +114,5 @@ export function jsxBlocks(file: string, source: string, add: (block: Block) => v
       last = level
     }
   })
+  return found
 }

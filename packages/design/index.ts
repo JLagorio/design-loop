@@ -187,8 +187,8 @@ export function auditDesign(root: string, opts: { maxFiles?: number } = {}) {
         cssBlocks(file, text, add)
         stats.css++
       } else if (/\.(?:[jt]sx|[mc]?js)$/i.test(file) && text.includes('<')) {
-        jsxBlocks(file, text, add, report)
-        stats.jsx++
+        if (jsxBlocks(file, text, add, report)) stats.jsx++
+        else stats.skipped++
       } else {
         if (/\.(?:scss|vue|svelte|html)$/i.test(file) && !isHtmlShell(file, text))
           limits.add('Embedded templates and SCSS skipped')

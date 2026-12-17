@@ -4,7 +4,7 @@ Install the plugin in your coding client and invoke it in a product. The client 
 
 ## Inspect an application
 
-These commands are for maintainers and reproducible local checks. Set `SKILL` to the installed directory containing SKILL.md and `PRODUCT` to a canonical directory. The optional engine uses Node 22.18 or newer on the 22 line, or 24.11 and newer. The host can use the written procedures without Node.
+These commands are for maintainers and reproducible local checks. Set `SKILL` to the installed directory containing SKILL.md and `PRODUCT` to a canonical directory. The shipped engine uses Node 22.18 or newer on the 22 line, or 24.11 and newer. Without Node, the host can assess a product manually but must mark executable init blocked. See [initialization](init.md) for the persistent operation.
 
 ```sh
 SKILL=/path/to/design-loop/skills/design-loop

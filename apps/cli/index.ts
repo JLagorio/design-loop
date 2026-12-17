@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util'
 import pkg from '../../package.json' with {type:'json'}
+import { initialize, describe, initStatus, dispatchInit } from '../../packages/init/index.js'
 import { serve } from '../mcp/index.js'
 import { dependencies, query, scanProduct, type Snapshot } from '../../packages/core/index.js'
 import { productRoot, policy } from '../../packages/core/config.js'
@@ -12,6 +13,9 @@ import { Records } from '../../skills/design-loop/scripts/records.mjs'
 
 const help = `Design Loop ${pkg.version}   ·   node engine.mjs COMMAND [--root DIR] [--json]
 
+  init [--read-only]          Analyze product, reuse, CSS, dependencies and Storybook. Save an offline baseline.
+  audit                       Run the same analysis without writing.
+  init-review --author ID --engineering ID --design ID    Prepare independent review packets.
   scan [--write]              Map sources, stories and design signals. Save a local snapshot on request.
   check                       Fail on incomplete static coverage or configured findings.
   design                      Inspect tokens, scales and design findings.
@@ -29,13 +33,14 @@ const help = `Design Loop ${pkg.version}   ·   node engine.mjs COMMAND [--root 
 Paths other than --root are relative to the selected product. No install or project build is performed.`
 
 const flags:Record<string,string[]> = {
+  init:['read-only'], audit:[], 'init-review':['author','engineering','design'],
   scan:['write'], check:[], design:[], impact:['target'], history:[], drift:[],
   browser:['build','ids','widths','timeout-ms','axe','capture','baseline','html'],
   review:['input','write'], learn:['input','write'], blind:['input','reveal'], status:[], recall:[], mcp:[]
 }
 const str = {type:'string'} as const
 const bool = {type:'boolean'} as const
-const options = {root:str,json:bool,write:bool,target:str,build:str,ids:str,widths:str,'timeout-ms':str,axe:bool,
+const options = {'read-only':bool,author:str,engineering:str,design:str,root:str,json:bool,write:bool,target:str,build:str,ids:str,widths:str,'timeout-ms':str,axe:bool,
   capture:str,baseline:str,html:str,input:str,reveal:bool}
 
 function parse(args:string[]) {
@@ -80,6 +85,16 @@ async function run() {
     else console.log(JSON.stringify(data,null,v.json ? 0 : 2))
   }
   switch(op) {
+    case 'init':
+    case 'audit': {
+      const data = await initialize(root,op === 'audit' || v['read-only'])
+      return output(data,describe(data))
+    }
+    case 'init-review': {
+      const result = await dispatchInit(root,v.author,v.engineering,v.design)
+      if (!result.ok) process.exitCode = 1
+      return output(result)
+    }
     case 'mcp': return serve(root,(name,args) => query(root,name,args))
     case 'history': return output(await history(root))
     case 'drift': return output(await drift(root,scanProduct(root)))
@@ -93,7 +108,7 @@ async function run() {
     }
     case 'design': return output(auditDesign(root,policy(root)))
     case 'impact': return output(dependencies(root,v.target ?? rest[0]))
-    case 'status': return output(new Records(root).status())
+    case 'status': return output({...new Records(root).status(),baseline:await initStatus(root)})
     case 'recall': return output(new Records(root).recall(rest))
     case 'review': {
       const result = coordinate(root,{input:v.input,write:v.write})

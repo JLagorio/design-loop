@@ -1,16 +1,16 @@
 # Design Loop
 
-**A private product design plugin for Codex, Claude Code, Gemini CLI and Antigravity.** Install it once in each client you use. Open an application and ask it to learn the product, evaluate a workflow, prototype alternatives or build a verified slice.
+**0.4.0 beta · Product and frontend audits for Codex, Claude Code, Gemini CLI and Antigravity.**
 
-**0.3.0 · Private beta** — The plugin ships a compiled TypeScript engine. Your application keeps its own evidence, decisions and lessons. No Python installer, per-project package install, always-on service or separate agent framework is required.
+Install once in your coding client. Open an application and run **Design Loop init**. The bundled engine inspects the selected checkout, generates an offline report with source locations and prepares a review plan. The agent then traces a real workflow and checks the evidence. Existing application code and owner notes stay in place.
 
-Ask it to **“Trace this button through the app, show what changed since the last review, and test its Storybook states on mobile.”** It can follow a source dependency, explain who uses it, flag a changed token, run the actual story in Chromium and ask a separate reviewer to reproduce the issue. Each step reports what it could verify.
+The engine uses an existing Node runtime (22.18+ on the 22 line or 24.11+). There is no Python installer, app dependency, hosted service, or package install in the target repository.
 
-[How it works](docs/runtime.md) · [Independent verification](docs/verification.md) · [Storybook and browser checks](docs/browser.md) · [Learning](docs/learning-engine.md)
+[See what init produces](docs/init.md) · [Road to 1.0](docs/roadmap.md) · [Verification](docs/verification.md) · [Storybook](docs/browser.md) · [Learning](docs/learning-engine.md)
 
 ## Install
 
-Use the native plugin manager in a profile that can read this private repository. These GitHub commands require access to the repository on that machine. Local installation from an approved checkout is covered in the [operator guide](docs/working-guide.md).
+Use the native plugin manager in a profile that can access this repository. Local installation from an approved checkout is covered in the [operator guide](docs/working-guide.md).
 
 | Client | Native installation | First request inside the client |
 | --- | --- | --- |
@@ -23,11 +23,11 @@ Use a fresh session in the **target application**. The Codex and Gemini names ar
 
 ## First five minutes
 
-Give the agent this request with your client's Design Loop command. You can keep working in natural language after that.
+**Upgrading from 0.3?** [Refresh the source](docs/working-guide.md#upgrade-an-existing-install) and update the installed plugin in your client. Start a fresh session in the target application and use the qualified command above. Keep your existing notes. The first response should identify **0.4.0**, scope, counts, limits, pending checks and a path ending in `baseline.html`. If all you receive is Markdown, initialization is incomplete.
 
-> Initialize this product. Trace one important task through its actual implementation, including an interruption. Ask only what the project cannot answer. Save a compact product map and current design conventions. Independently check the findings. Recommend the first improvement and leave production code alone.
+Open the returned report under `.design-loop/cache/init-<id>/`. Try filtering by Components, Styles and Architecture. Inspect a proposed replacement side by side with its cited implementation. A styled native button can be appropriate when an existing button lacks the required behavior. Run init again on the same checkout to reuse the report. Change an eligible source and ask for status to see the baseline become stale.
 
-For a blank project, tell it who has the problem and describe an actual task. For a read-only evaluation, start with **audit** instead of init. Repeating initialization should reuse existing records.
+Use `audit` for a read-only evaluation. For a blank project or an unsupported UI stack, expect the agent to explain what it could inspect and trace a task manually. Only a trusted preview and independent checks can establish how the design works in practice.
 
 | Request after the skill name | Expected result |
 | --- | --- |
@@ -60,6 +60,8 @@ The plugin never rewrites itself or silently transfers customer or company knowl
 | [Native entry point](skills/design-loop/SKILL.md) and [CLI](apps/cli/index.ts) | One skill per client selects the workflow and calls the shipped engine. |
 | [Discovery](packages/discovery/README.md) | JavaScript and TypeScript syntax trees, imports, JSX, CSS tokens, story associations and reverse dependencies. |
 | [Design audit](docs/design-audit.md) | Tokens, scales, duplicated styles, contrast, focus and keyboard signals with file and line references. |
+| [Components](docs/component-reuse.md), [styles](docs/style-reuse.md) and [architecture](docs/architecture-audit.md) | Native controls, competing abstractions, one-off styles, import cycles and shared UI boundaries. |
+| [Project profile](docs/profile.md) | Stack, package roots, backend changes, story links and built index coverage. |
 | [History](packages/store/index.ts) | Local SQLite snapshots, offline HTML reports and changes since the last save. |
 | [Browser verification](docs/browser.md) | Storybook play results, viewport checks, accessible names, optional axe and screenshot comparisons. |
 | [Independent reviews](docs/reviews.md) | Role assignments, separate evidence, revision checks, repair limits and escalation. |

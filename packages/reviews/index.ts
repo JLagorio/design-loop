@@ -103,6 +103,7 @@ function prerequisites(db: Records, plan: Plan) {
   const needed = requires[plan.kind]
   if (needed) requireValue(prior.some(r => needed.includes(r.kind) && (plan.kind === 'lesson' || plan.task === r.task)),
     'Missing prerequisite review for ' + plan.kind)
+  if (plan.kind === 'verify') db.verifyCases(prior.filter(r => r.task === plan.task), plan.cases)
   return { files, latest }
 }
 
@@ -128,42 +129,12 @@ function checkLesson(db: Records, plan: Plan, subject: Snapshot) {
   }
 }
 
-function exists(db: Records, path: string): boolean {
-  try { db.path(path); return true }
-  catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
-    throw error
-  }
-}
-
-function collect(db: Records, packet: Packet, earliest: number): Response {
-  const { resultPath, role, reviewer } = packet
-  const { id, revision, subjectDigest, method, at, checks, evidence, verdict, ...result } = db.json(resultPath)
-  requireValue(id === packet.id && revision === packet.revision && result.role === role &&
-    result.reviewer === reviewer, 'Stale result or unexpected reviewer')
-  requireValue(subjectDigest === packet.subject.digest, 'Recheck the exact working files')
-  requireValue(text(method) && text(at) && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(at) &&
-    Date.parse(at) >= earliest, 'Missing method, invalid UTC timestamp or newer prerequisite')
-  requireValue(Array.isArray(evidence?.files) && evidence.files.length && evidence.files.every((path: unknown) =>
-    text(path) && path.startsWith(packet.evidenceDir + '/')),
-    'Use independent evidence in the assigned directory')
-  db.match(evidence, 'Reviewer evidence')
-  requireValue(Array.isArray(checks) && checks.length === packet.cases.length, 'Missing or additional cases')
-  const observations = packet.cases.map(c => {
-    const check = checks.find(entry => entry?.case === c.id)
-    requireValue(text(check?.observed) && evidence.files.includes(check.evidence) &&
-      ['pass', 'fail', 'blocked'].includes(check.result), 'Missing observation, evidence or result for ' + c.id)
-    return { case: c.id, role, reviewer, expected: c.expected, observed: check.observed, evidence: check.evidence, result: check.result }
-  })
-  const states = observations.map(c => c.result)
-  const actual = states.includes('blocked') ? 'blocked' : states.includes('fail') ? 'fail' : 'pass'
-  requireValue(verdict === actual, 'Missing or inconsistent reviewer verdict')
-  return { reviewer, role, resultPath, method, at, checks: observations, evidence, verdict }
-}
-
-function receipt(db: Records, plan: Plan, subject: Snapshot, responses: Response[]) {
+function receipt(db: Records, plan: Plan, subject: Snapshot, responses: Response[], legacy: boolean) {
   const { id, task, kind, author, dependsOn } = plan
-  const evidence = db.snapshot(responses.flatMap(r => [r.resultPath, ...r.evidence.files]))
+  const evidence = db.snapshot(responses.flatMap(r => [
+    ...(legacy ? [] : [base + '/dispatch/' + id + '/' + r.role + '/packet.json']),
+    r.resultPath, ...r.evidence.files
+  ]))
   const latest = responses.reduce((a, b) => Date.parse(a.at) > Date.parse(b.at) ? a : b)
   return {
     id, task, kind, author, dependsOn, subject, evidence, at: latest.at,
@@ -174,12 +145,14 @@ function receipt(db: Records, plan: Plan, subject: Snapshot, responses: Response
   }
 }
 
+const serialize = (value: unknown) => JSON.stringify(value, null, 2) + '\n'
+
 // Preflight every output before creating any files. Only trusted IDs and fixed names reach this function.
 function publish(db: Records, outputs: Map<string, unknown>, written: string[], write: boolean) {
   const create = new Map<string, string>()
   for (const [path, value] of outputs) {
-    const bytes = JSON.stringify(value, null, 2) + '\n'
-    if (exists(db, path)) requireValue(db.read(path).equals(Buffer.from(bytes)), 'Existing review changed. Use a new review ID.')
+    const bytes = serialize(value)
+    if (db.has(path)) requireValue(db.read(path).equals(Buffer.from(bytes)), 'Existing review changed. Use a new review ID.')
     else create.set(path, bytes)
   }
   if (!write) return
@@ -192,7 +165,7 @@ function publish(db: Records, outputs: Map<string, unknown>, written: string[], 
   }
 }
 
-export function coordinate(root: string, options: { input?: string, write?: boolean } = {}): ReviewReport {
+export function coordinate(root: string, options: { input?: string, write?: boolean, plan?: Record<string, unknown> } = {}): ReviewReport {
   const report: ReviewReport = {
     ok: false, state: 'blocked', id: '', task: '', revision: '',
     packets: [], assignments: [], issues: [], written: []
@@ -201,15 +174,20 @@ export function coordinate(root: string, options: { input?: string, write?: bool
     const db = new ReviewRecords(root)
     requireValue(root.trim() && db.root === resolve(root), 'Choose a canonical product directory without links')
     const input = options.input ?? base + '/review-plan.json'
-    const plan = parsePlan(db.json(input))
+    const plan = parsePlan(options.plan ?? db.json(input))
     requireValue(!plan.files.includes(input), 'Keep the assignment plan outside the blind review scope')
     const { id, task, kind, author, goal, roles, reviewers, cases, dependsOn, attempt } = plan
     Object.assign(report, { id, task })
-    if (attempt > 2) {
+    const previous = db.dispatches({ id, task, kind })
+    requireValue(!previous.some(r => r.reason), 'Resolve unreadable prior dispatch records before retrying')
+    const failed = previous.filter(r => ['rework','escalated'].includes(r.state))
+    const minimum = Math.max(failed.length, ...failed.map(r => r.attempt + 1))
+    if (attempt > 2 || minimum > 2) {
       report.state = 'escalated'
       report.issues.push('Repair limit exceeded. Escalate the unresolved issue.')
       return report
     }
+    requireValue(attempt >= minimum, 'Prior failure for this task requires repair attempt ' + minimum)
     const assigned = new Set([identity(author)])
     for (const role of roles) {
       const reviewer = reviewers[role]
@@ -232,7 +210,10 @@ export function coordinate(root: string, options: { input?: string, write?: bool
     })
     report.revision = revision
     const directory = base + '/dispatch/' + id
-    const outputs = new Map<string, unknown>([[directory + '/manifest.json', { id, revision, roles }]])
+    const manifest = directory + '/manifest.json'
+    const legacy = db.has(manifest) && db.json(manifest).task === undefined
+    const metadata = legacy ? { id, revision, roles } : { id, revision, roles, task, kind, attempt }
+    const outputs = new Map<string, unknown>([[manifest, metadata]])
     const responses: Response[] = []
     for (const assignment of report.assignments) {
       const { role, reviewer } = assignment
@@ -244,9 +225,9 @@ export function coordinate(root: string, options: { input?: string, write?: bool
       }
       report.packets.push(packet)
       outputs.set(packet.packetPath, packet)
-      if (!exists(db, packet.resultPath)) continue
+      if (!db.has(packet.resultPath)) continue
       try {
-        const response = collect(db, packet, prior.latest)
+        const response = db.response(packet, prior.latest) as Response
         responses.push(response)
         assignment.state = response.verdict
         if (response.verdict !== 'pass') report.issues.push(role + ' returned ' + response.verdict)
@@ -257,16 +238,26 @@ export function coordinate(root: string, options: { input?: string, write?: bool
     }
     const states = report.assignments.map(a => a.state)
     const path = base + '/reviews/' + id + '.json'
+    const failure = directory + '/failure.json'
     if (states.every(s => s === 'pass')) {
-      const record = receipt(db, plan, subject, responses)
-      // Run the same v0.2 checker in memory before persisting any candidate.
+      requireValue(!db.has(failure), 'Recorded failure. Repair and repeat with a new review ID.')
+      // Hash the exact packet bytes even if the host delegated from a read-only preview.
+      // publish() separately checks every existing file for byte-for-byte agreement.
       class Preview extends ReviewRecords {
-        override json(relative: string) { return relative === path ? record : super.json(relative) }
+        override read(relative: string) {
+          return outputs.has(relative) ? Buffer.from(serialize(outputs.get(relative))) : super.read(relative)
+        }
       }
-      new Preview(root).review(id)
-      outputs.set(path, record)
+      const preview = new Preview(root)
+      outputs.set(path, receipt(preview, plan, subject, responses, legacy))
+      preview.review(id)
     } else {
-      requireValue(!exists(db, path), 'Existing receipt has missing or changed reviewer results')
+      requireValue(!db.has(path), 'Existing receipt has missing or changed reviewer results')
+      if (states.includes('fail') && !states.includes('blocked') && !db.has(failure)) {
+        outputs.set(failure, {
+          id, revision, task, kind, attempt, assignments: report.assignments.map(({ role, state }) => ({ role, state }))
+        })
+      }
     }
     publish(db, outputs, report.written, options.write === true && !states.includes('blocked'))
     if (states.includes('blocked')) return report

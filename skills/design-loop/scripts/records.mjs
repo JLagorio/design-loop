@@ -59,6 +59,14 @@ export class Records {
     return value
   }
 
+  has(relative) {
+    try { this.path(relative); return true }
+    catch (error) {
+      if (error.code === 'ENOENT') return false
+      throw error
+    }
+  }
+
   ids(dir) {
     try {
       return readdirSync(this.path(base + '/' + dir)).filter(f => f.endsWith('.json')).map(f => f.slice(0,-5)).sort()
@@ -78,11 +86,54 @@ export class Records {
     expect(snapshot?.digest && this.snapshot(snapshot.files).digest === snapshot.digest, label + ' changed. Recheck the exact revision.')
   }
 
+  // Each role can add regression cases. Original IDs and outcomes are immutable.
+  verifyCases(prior, cases) {
+    const implementations = prior.filter(d => ['build','storybook','fix'].includes(d.kind))
+    expect(implementations.length, 'Verification requires the reviewed implementation')
+    const expected = new Map()
+    for (const item of cases) {
+      expect(!expected.has(item.id) || expected.get(item.id) === item.expected, 'Conflicting case expectations')
+      expected.set(item.id, item.expected)
+    }
+    for (const review of implementations) {
+      for (const check of review.checks) {
+        expect(expected.get(check.case) === check.expected,
+          'Repeat the original case and expected outcome from ' + review.id + ' for ' + check.case)
+      }
+    }
+  }
+
+  response(packet, earliest = -Infinity) {
+    const { resultPath, role, reviewer } = packet
+    const { id, revision, subjectDigest, method, at, checks, evidence, verdict, ...result } = this.json(resultPath)
+    expect(id === packet.id && revision === packet.revision && result.role === role &&
+      result.reviewer === reviewer, 'Stale result or unexpected reviewer')
+    expect(subjectDigest === packet.subject.digest, 'Recheck the exact working files')
+    expect(filled(method) && filled(at) && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(at) &&
+      Date.parse(at) >= earliest, 'Missing method, invalid UTC timestamp or newer prerequisite')
+    expect(Array.isArray(evidence?.files) && evidence.files.length && evidence.files.every(path =>
+      filled(path) && path.startsWith(packet.evidenceDir + '/')),
+      'Use independent evidence in the assigned directory')
+    this.match(evidence, 'Reviewer evidence')
+    expect(Array.isArray(checks) && checks.length === packet.cases.length, 'Missing or additional cases')
+    const observations = packet.cases.map(c => {
+      const check = checks.find(entry => entry?.case === c.id)
+      expect(filled(check?.observed) && evidence.files.includes(check.evidence) &&
+        ['pass', 'fail', 'blocked'].includes(check.result), 'Missing observation, evidence or result for ' + c.id)
+      return { case: c.id, role, reviewer, expected: c.expected, observed: check.observed, evidence: check.evidence, result: check.result }
+    })
+    const states = observations.map(c => c.result)
+    const actual = states.includes('blocked') ? 'blocked' : states.includes('fail') ? 'fail' : 'pass'
+    expect(verdict === actual, 'Missing or inconsistent reviewer verdict')
+    return { reviewer, role, resultPath, method, at, checks: observations, evidence, verdict }
+  }
+
   // A decision is valid only if its own review and every prerequisite still pass.
   review(id, chain = []) {
     slug(id)
     expect(!chain.includes(id) && chain.length < 20, 'Review dependency cycle or excessive depth')
     const r = this.json(base + '/reviews/' + id + '.json')
+    expect(!this.has(base + '/dispatch/' + id + '/failure.json'), 'Review already has a recorded failure')
     fields(r, ['kind','author','reviewer','method','verdict'])
     expect(r.id === id && kinds.has(r.kind) && date(r.at), 'Invalid review identity, kind or time')
     slug(r.task)
@@ -97,6 +148,14 @@ export class Records {
     for (const c of r.checks) {
       fields(c, ['case','expected','observed','evidence'])
       expect(c.result === 'pass' && r.evidence.files.includes(c.evidence), 'Unverified check or unbound evidence')
+    }
+    const manifestPath = base + '/dispatch/' + id + '/manifest.json'
+    const manifest = this.has(manifestPath) ? this.json(manifestPath) : undefined
+    if (manifest?.task !== undefined) {
+      expect(manifest.id === id && manifest.task === r.task && manifest.kind === r.kind &&
+        array(manifest.roles) && array(r.reviewers) && manifest.roles.length === r.reviewers.length &&
+        manifest.roles.every(role => r.reviewers.some(x => x.role === role && x.resultPath)),
+        'Receipt disagrees with dispatch manifest')
     }
     if (r.reviewers !== undefined) {
       expect(array(r.reviewers) && r.reviewers.map(x => x.reviewer).join(', ') === r.reviewer, 'Invalid review roster')
@@ -116,6 +175,19 @@ export class Records {
           result.verdict === 'pass' && array(result.checks) && checks.length === result.checks.length &&
           result.checks.every(k => checks.some(c => c.case === k.case && c.observed === k.observed &&
             c.result === k.result && c.evidence === k.evidence)), 'Reviewer results disagree with the receipt')
+        // v0.4 binds packets to receipts so changing the original expectation is detectable.
+        const packetPath = base + '/dispatch/' + id + '/' + x.role + '/packet.json'
+        if (manifest?.task !== undefined) {
+          expect(r.evidence.files.includes(packetPath) && manifest.revision === result.revision,
+            'Missing packet or changed dispatch revision')
+        }
+        if (r.evidence.files.includes(packetPath)) {
+          const packet = this.json(packetPath)
+          expect(packet.id === id && packet.kind === r.kind && packet.task === r.task && packet.role === x.role &&
+            packet.reviewer === x.reviewer && packet.revision === result.revision &&
+            packet.cases.length === checks.length && packet.cases.every(item =>
+              checks.some(c => c.case === item.id && c.expected === item.expected)), 'Changed packet cases or assignment')
+        }
         total += checks.length
       }
       if (total) expect(total === r.checks.length, 'Unassigned checks in receipt')
@@ -136,8 +208,13 @@ export class Records {
     })
     const scoped = prior.filter(d => d.task === r.task)
     if (needs[r.kind]) expect(scoped.some(d => d.kind === needs[r.kind]), 'Missing ' + needs[r.kind] + ' review for task')
-    if (r.kind === 'verify') expect(scoped.some(d => ['build','storybook','fix'].includes(d.kind)),
-      'Verification requires the reviewed implementation')
+    if (r.kind === 'verify') {
+      const checkScope = checks => this.verifyCases(scoped, checks.map(c => ({id: c.case, expected: c.expected})))
+      checkScope(r.checks)
+      for (const x of r.reviewers ?? []) {
+        if (x.resultPath) checkScope(r.checks.filter(c => c.reviewer === x.reviewer && c.role === x.role))
+      }
+    }
     if (r.kind === 'lesson') expect(prior.some(d => ['verify','audit','init','refresh','prototype'].includes(d.kind)),
       'A lesson needs an independently checked source')
     if (r.kind === 'lesson') {
@@ -219,6 +296,71 @@ export class Records {
     return {matches: matches.slice(0,5), excluded, more: Math.max(0, matches.length - 5)}
   }
 
+  /**
+   * Inspect unresolved assignments, including v0.3 packets without task metadata.
+   * A failure marker survives subsequent edits to the work or the response.
+   * @param {{id:string, task:string, kind:string}} [scope]
+   */
+  dispatches(scope) {
+    const dir = base + '/dispatch'
+    if (!this.has(dir)) return []
+    const closed = new Set(this.ids('reviews'))
+    const ids = readdirSync(this.path(dir), {withFileTypes:true})
+      .filter(entry => entry.isDirectory() || entry.isSymbolicLink())
+      .map(entry => entry.name).filter(id => id !== scope?.id &&
+        (!closed.has(id) || this.has(dir + '/' + id + '/failure.json'))).sort()
+    expect(ids.length <= 500, 'Too many unresolved dispatches. Archive completed work before reviewing.')
+    const rows = []
+    for (const id of ids) {
+      let task, kind, attempt
+      try {
+        const prefix = dir + '/' + slug(id) + '/'
+        const manifest = this.json(prefix + 'manifest.json')
+        const {roles, revision} = manifest
+        expect(id === manifest.id && filled(revision) && array(roles) && roles.length <= 5 &&
+          validIdList(roles), 'Invalid dispatch manifest')
+        const meta = manifest.task === undefined ? this.json(prefix + roles[0] + '/packet.json') : manifest
+        task = slug(meta.task)
+        kind = meta.kind
+        attempt = manifest.attempt ?? 0
+        expect(kinds.has(kind) && Number.isInteger(attempt) && attempt >= 0 && attempt <= 2, 'Invalid dispatch scope')
+        if (scope && (task !== scope.task || kind !== scope.kind)) continue
+        const failure = prefix + 'failure.json'
+        if (this.has(failure)) {
+          const stored = this.json(failure)
+          if (manifest.attempt === undefined) attempt = stored.attempt
+          expect(Number.isInteger(attempt) && attempt >= 0 && attempt <= 2 && stored.id === id && stored.revision === revision && stored.task === task &&
+            stored.kind === kind && stored.attempt === attempt && array(stored.assignments) &&
+            stored.assignments.length === roles.length && stored.assignments.every((a,i) =>
+              a.role === roles[i] && ['pending','fail','pass','blocked'].includes(a.state)) &&
+            stored.assignments.some(a => a.state === 'fail'), 'Invalid recorded failure')
+          rows.push({id,task,kind,attempt,state:attempt === 2 ? 'escalated' : 'rework',assignments:stored.assignments})
+          continue
+        }
+        let subject
+        const assignments = roles.map(role => {
+          const path = prefix + role + '/'
+          const packet = this.json(path + 'packet.json')
+          expect(packet.id === id && packet.task === task && packet.kind === kind && packet.role === role &&
+            packet.revision === revision && packet.resultPath === path + 'result.json' &&
+            packet.evidenceDir === path + 'evidence', 'Packet disagrees with dispatch manifest')
+          subject ??= packet.subject
+          expect(subject.digest === packet.subject.digest, 'Reviewers received different revisions')
+          const state = this.has(packet.resultPath) ? this.response(packet).verdict : 'pending'
+          return {role,state}
+        })
+        const states = assignments.map(a => a.state)
+        const state = states.includes('fail') ? (attempt === 2 ? 'escalated' : 'rework') :
+          states.includes('blocked') ? 'blocked' : 'pending'
+        if (!scope && state === 'pending') this.match(subject, 'Assigned material')
+        rows.push({id,task,kind,attempt,state,assignments})
+      } catch (error) {
+        rows.push({id,task,kind,attempt,state:'blocked',reason:error.code ? 'Missing or inaccessible assignment' : error.message})
+      }
+    }
+    return rows
+  }
+
   status() {
     const reviews = this.ids('reviews').map(id => {
       try {
@@ -228,7 +370,7 @@ export class Records {
         return {id, state:'paused', reason:error.code === 'ENOENT' ? 'Missing decision, review or file' : error.message}
       }
     })
-    return {reviews, recall:this.recall()}
+    return {reviews, dispatch:this.dispatches(), recall:this.recall()}
   }
 }
 

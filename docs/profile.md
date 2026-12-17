@@ -1,0 +1,32 @@
+# Reading the project profile
+
+Run init from the product root. In a monorepo the result covers the selected tree. To investigate one package, run it again with that package as the root.
+
+## Scope
+
+- App roots are directories containing recognized manifests. A library, workspace root and nested Cargo project can all appear. A dot means the selected root.
+- The stack lists known dependencies declared in package manifests, along with Storybook and Tauri file signals. A dependency may be unused. Package manager hints come from declarations, ecosystem manifests and lockfiles. Multiple managers can coexist.
+- Documentation paths identify existing files such as `PRODUCT.md`, `DESIGN.md`, `README.md` and `architecture.md`. The profile neither generates these documents nor interprets their prose.
+- Backend counts group files by extension. Rust, Python, Go and other non-JavaScript sources participate in change detection. Counts can include tests, tooling and native UI. The engine leaves behavior, cross-language calls and backend architecture for review.
+
+## Storybook evidence
+
+| State | What init observed |
+| --- | --- |
+| `not-detected` | No recognized Storybook signal within the scan limits |
+| `source-only` | Conventional story files |
+| `configured` | A Storybook dependency or configuration file |
+| `indexed` | At least one readable v4 or v5 `storybook-static/index.json` and no invalid indexes |
+| `invalid-index` | At least one detected index was malformed, unsupported or incomplete |
+
+Init counts source declarations separately from story files and built stories. Each valid index contributes its story entries. Documentation and test entries have separate counts. Multiple builds can contain the same story. Counts can also differ for MDX, dynamic story definitions and custom filters.
+
+An **unlinked component** has no resolved story-to-component link in the source graph. Start with a shared component and check its story metadata, aliases and re-exports before adding a story. A **source without an index entry** has no matching story import in any valid build. Paths must match exactly relative to the directory containing `storybook-static`. When there is no index, every source file appears here. Custom build locations and virtual imports need manual review.
+
+The profile never executes application scripts, imports configuration or starts a browser. Even a perfect match leaves freshness unknown and render verification pending. Use the project's trusted build and [browser checks](browser.md) for independent evidence.
+
+## Change detection and limits
+
+The profile supplements the source graph with a deterministic SHA-256 digest over relative paths and file hashes. This catches changes to manifests, lockfiles, selected tool configuration, documentation, backend sources, stories, Storybook configuration and conventional build indexes. File timestamps and absolute checkout locations are excluded. The profile returns relative paths, identifiers, fixed labels, counts and hashes. It omits source text, package scripts and raw index imports.
+
+The scan skips symbolic links, hardlinked files, sensitive path patterns, generated directories and hidden entries except `.storybook`. Only `index.json` is considered in each `storybook-static` directory. The traversal allows up to 2,048 directories, 24 levels, 60,000 entries and 4,096 entries per directory. It examines up to 5,000 inputs and 32 MiB total, with 1 MiB per ordinary file and 8 MiB for lockfiles and indexes. Each index supports up to 20,000 entries. Read the reported limits before relying on an unchanged digest. Changes to excluded or unread inputs may go undetected.

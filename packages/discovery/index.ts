@@ -27,7 +27,7 @@ const extensions = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts'
 
 // Resolve against the in-memory allowlist. Even a relative reference which
 // escapes the selected application can never cause another file to be read.
-function resolveFile(files: Map<string, string>, file: string, specifier: string) {
+export function resolveFile(files: Map<string, string>, file: string, specifier: string) {
   const path = posix.join(posix.dirname(file), specifier.split(/[?#]/, 1)[0])
   if (files.has(path)) return path
   if (/\.[mc]?jsx?$/.test(path)) {

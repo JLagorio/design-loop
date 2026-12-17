@@ -142,3 +142,29 @@ export async function drift(root: string, now: Snapshot) {
     }
   } finally { db?.close() }
 }
+
+// A baseline includes signals outside the legacy graph (e.g. a Cargo manifest).
+// Keep the relationship in an additive table so existing v1 databases still open.
+export async function lastBaseline(root:string) {
+  const db = await connect(root,false)
+  if (!db) return
+  try {
+    if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='baselines'").get()) return
+    const row = db.prepare('SELECT digest, checksum, run FROM baselines ORDER BY id DESC LIMIT 1').get()
+    if (!row) return
+    if (![row.digest,row.checksum].every(v => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v)))
+      throw Error('Invalid baseline reference')
+    return {digest:String(row.digest), checksum:String(row.checksum), run:Number(row.run)}
+  } finally { db.close() }
+}
+
+export async function rememberBaseline(root:string, digest:string, checksum:string, run:number) {
+  const db = (await connect(root,true))!
+  try {
+    db.exec('BEGIN IMMEDIATE; CREATE TABLE IF NOT EXISTS baselines (id INTEGER PRIMARY KEY, digest TEXT NOT NULL, checksum TEXT NOT NULL, run INTEGER REFERENCES runs)')
+    const prior = db.prepare('SELECT * FROM baselines ORDER BY id DESC LIMIT 1').get()
+    if (!prior || prior.digest !== digest || prior.checksum !== checksum || prior.run !== run)
+      db.prepare('INSERT INTO baselines VALUES(NULL,?,?,?)').run(digest,checksum,run)
+    db.exec('COMMIT')
+  } finally { db.close() }
+}

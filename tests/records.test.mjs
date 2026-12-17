@@ -227,3 +227,22 @@ test('two adopted procedures with the same scope and trigger are withheld until 
   put('.design-loop/retired/first.json',{})
   assert.equal(db.recall().matches[0].id,'second')
 })
+
+test('legacy verification binds exact IDs and outcomes across all linked implementations',t=>{
+  const {db,put,review,run}=fixture(t)
+  const fix=review('repair','fix')
+  const gallery=review('gallery','storybook')
+  const additional={...gallery.checks[0],case:'reopen',expected:'draft survives'}
+  put('.design-loop/reviews/gallery.json',{...gallery,checks:[additional]})
+  const verification=review('verification','verify',[fix.id,gallery.id])
+  const check={...verification.checks[0],case:'reopen',expected:'draft survives'}
+  const path='.design-loop/reviews/verification.json'
+  for(const changed of [[],[{...check,case:'another'}],[{...check,expected:'button visible'}],
+    [check,{...check,expected:'weakened'}]]){
+    put(path,{...verification,checks:[...verification.checks,...changed]})
+    assert.throws(()=>db.gate('verification'),/original case|Conflicting/)
+    assert.equal(db.status().reviews.find(row=>row.id==='verification').state,'paused')
+  }
+  put(path,{...verification,checks:[check,...verification.checks]})
+  assert.equal(run('gate','verification').current,true)
+})

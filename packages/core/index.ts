@@ -65,8 +65,8 @@ export async function query(root: string, tool: string, args: Record<string, unk
       return {matches:matches.map(({id,score}) => ({id,score})), excluded:excluded.length, more}
     }
     case 'status': {
-      const {reviews} = new Records(root).status()
-      return {total:reviews.length, reviews:reviews.slice(0,100).map(({id,kind,state}) => ({id,kind,state}))}
+      const {reviews, dispatch} = new Records(root).status()
+      return {total:reviews.length, dispatch:dispatch.slice(0,100).map(({id,task,kind,attempt,state}) => ({id,task,kind,attempt,state})), reviews:reviews.slice(0,100).map(({id,kind,state}) => ({id,kind,state}))}
     }
     default: throw Error('Unknown tool')
   }

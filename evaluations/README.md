@@ -2,7 +2,7 @@
 
 Run `node evaluations/run.mjs` in the plugin checkout. It copies the shipped engine into a fresh directory, creates a synthetic stock-counting application and runs the CLI as a client would. It requires no dependency install, model key, Git repository or network. All test files are removed afterward.
 
-The seven scenarios cover graph and Storybook links, correct dependency scope, regression detection, restoration without changing the baseline, withholding an unsupported lesson, scoring a masked comparison with lost recovery and an unfinished independent review. A thrown assertion fails the run. The browser, native plugin and independent review suites have [separate instructions](../docs/verification.md).
+The eight scenarios cover graph and Storybook links, correct dependency scope, regression detection, restoration without changing the baseline, withholding an unsupported lesson, scoring a masked comparison with lost recovery an unfinished independent review and an upgrade from two existing notes to a reusable frontend audit. A thrown assertion fails the run. The browser, native plugin and independent review suites have [separate instructions](../docs/verification.md).
 
 ## Compare actual design work
 

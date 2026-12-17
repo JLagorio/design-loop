@@ -15,6 +15,18 @@ For Codex, adding a marketplace and selecting the plugin are distinct actions. F
 
 Use [Codex plugin documentation](https://developers.openai.com/plugins/build/plugins), [Claude Code installation](https://code.claude.com/docs/en/plugins/install), [Gemini CLI extensions](https://geminicli.com/docs/extensions/) or [Antigravity plugins](https://antigravity.google/docs/plugins/). Check whether your Google account uses [Gemini CLI or Antigravity](https://github.com/google-gemini/gemini-cli). The plugin does not change which providers, tools or permissions your account has.
 
+## Upgrade an existing install
+
+For a Codex CLI Git marketplace named `design-loop`, refresh the marketplace and select the plugin again. For a local marketplace, update its source checkout instead of running the first command.
+
+```sh
+codex plugin marketplace upgrade design-loop
+codex plugin add design-loop@design-loop
+codex plugin list --json
+```
+
+In a disposable local Codex profile, selecting the same plugin again after updating the local source replaced 0.3.0 with 0.4.0. Reopen your session and verify the installed version. Keep the project's old notes and evidence. In other clients, refresh the source through the native plugin or extension manager and update the installed copy.
+
 ## Start with a task
 
 Use the native skill syntax from the [quick start](../README.md). The rest of each request is natural language.
@@ -25,7 +37,7 @@ Use the native skill syntax from the [quick start](../README.md). The rest of ea
 4. **Build.** Ask for the approved slice. Verify the integrated outcome independently. For a simple, specified fix, start directly at the relevant check. Do not bypass contested structure or consequential decisions by calling the task a fix.
 5. **Retain.** When a correction is reusable, compare it to the former behavior. Require an independent test and a counterexample before adoption. Approve useful procedures in chat. In a later session, ask which lesson affected the next plan and what would make it obsolete.
 
-The work runs during agent sessions. There is no background watcher. The host reads the instructions and invokes optional bundled helpers directly. You do not run a second workflow CLI. If independent agents are unavailable, the plugin should prepare a reproducible packet for another reviewer and show review as pending. The author cannot certify their own result.
+The work runs during agent sessions. There is no background watcher. The host reads the instructions and invokes the installed engine directly. [Init](init.md) requires the engine and shows the returned report path. You do not run a second workflow CLI. If independent agents are unavailable, the plugin should prepare a reproducible packet for another reviewer and show review as pending. The author cannot certify their own result.
 
 ## Where things live
 

@@ -1,27 +1,31 @@
-# Verification report · 0.3.0 private beta
+# Verification report · 0.4.0 beta
 
-Separate reviewers tested the engine, graph, learning, browser behavior and native packaging with disposable synthetic products. The table reports local observations from Linux. The [0.2 report](verification-0.2.md) retains the previous prompt expansion, upgrade and lifecycle experiments. Those earlier results do not establish the behavior of new client releases.
+The principal regression case is an existing application with just two notes. The executable must inspect the application, produce a real report and preserve both files. Tests used disposable synthetic products and local client profiles. No company application, model session or API key was used.
 
-## Results
+## Evidence
 
-| Scope | Evidence |
+| Scope | Observations |
 | --- | --- |
-| Clean checkout | Locked development install, strict TypeScript checks, byte-for-byte bundle and license comparison, 91 tests passed with zero skips on Node 24.24.0 with Chromium. |
-| Standalone engine | All seven [application scenarios](../evaluations/README.md) passed on Node 22.18.0 and 24.24.0 outside the dependency tree. |
-| Native packages | Codex CLI 0.172.0-alpha.2, Claude Code 2.1.351, Gemini CLI 0.74.0 and Antigravity CLI 1.5.32 installed and discovered the plugin using a local source and disposable profiles. All four installed copies ran the engine against a separate product. Default scans left application files unchanged. Explicit saves stayed inside that product. |
-| Static analysis | Independent fixtures exercised imports, re-exports, excluded story exports, CSS imports, focus overrides, token references and parser failures. The gallery had seven story-to-render links, three CSS tokens and one informational spacing finding. |
-| Browser | A clean Storybook 11.0.7 build had seven stories. At 375 and 1280 CSS pixels all 14 cases passed their play assertions and axe checks in Chromium 158. The example's separate keyboard, retry and visual suites passed. |
-| Snapshots | SQLite row counts and integrity, read-only history, drift, lock recovery, exclusive report creation, filtering and offline HTML with JavaScript disabled were exercised. Layout checks covered 320 through 1280 px. |
-| Reviews and learning | Synthetic participants exercised role separation, altered evidence, stale source reviews, incomplete trials, conflicting lessons, adoption, retirement and cross-product isolation. Five masked pairs and two synthetic ballots produced the expected guardrail results. |
-| Optional MCP | All five tools were exercised over stdio. A separate Python MCP SDK 1.29.0 client negotiated 2025-11-25 and observed a current review become paused after the underlying source changed. This external test client is not part of the plugin. |
+| Clean Linux checkout | Node 24.24.0, strict TypeScript, reproducible bundle and license checks. 140 tests passed with zero skips, including Chromium. |
+| Standalone engine | All eight [application scenarios](../evaluations/README.md) passed on Node 22.18.0 and 24.24.0 outside the development dependency tree. |
+| Native packages | Codex CLI 0.172.0-alpha.2, Claude Code 2.1.351, Gemini CLI 0.74.0 and Antigravity CLI 1.5.32 installed and discovered the package. A harness ran the engine from each installed copy. All four identified the seeded custom control, generated offline HTML and preserved existing product and design notes. |
+| Migration and repeat runs | Re-selecting the plugin using a refreshed local Codex source upgraded 0.3.0 to 0.4.0. A separate v0.3.0 graph and SQLite history survived init. Repeat input reused the report. Rust-only changes invalidated the baseline without duplicating the graph. Tampered reports were preserved. |
+| Frontend | Independent probes tested private and shared buttons, import cycles, direct I/O, CSS tokens across sibling apps, malformed config and capped results. A synthetic inbox yielded a focus warning, a shared view importing feature code and a styled native button with a related shared implementation. |
+| Offline report | Controls, search, filtering, reset, narrow layout, printing and reading without JavaScript were exercised. The generated example fit widths from 320 to 1440 CSS pixels. |
+| Storybook | Storybook 11.0.7 built seven stories. All 14 Chromium cases at widths 375 and 1280 passed play assertions and axe checks. Separate keyboard, retry and visual regression checks passed. |
+| Review lifecycle | Tests exercised role separation, pending status, original case retention, stale evidence and repair limits across review IDs. Synthetic reviewer responses exercise the protocol only. |
 
-## What failed during testing
+## Corrections from independent tests
 
-- Adding `.repair { min-width: 480px }` in a throwaway copy and rebuilding preserved every indexed story ID. The browser detected a 498 px document at 375 px in all seven mobile cases. Desktop still passed. An independent mobile-only color change triggered visual differences in all seven narrow cases and none on desktop.
-- Initially an invisible heading and an empty full-height wrapper passed the render check. Both now fail with `browser.empty` without certifying a screenshot baseline. Keyboard and visual review remain necessary for occlusion, clipping and real usability.
-- Source impact queries initially obscured incomplete parses. They now surface findings and coverage gaps. Other corrected cases include quoted CSS text incorrectly counted as token use, missing local stylesheet imports, excluded story exports and outline overrides.
-- An earlier proposal could outlive a replaced source review. Proposals now bind source review bytes and required trial cases. Simultaneously adopted conflicting guidance is withheld from recall until reconciled. The individual review receipts can still be current. The host remains responsible for reviewer identity, isolation and the quality of the tests.
-- A reader could hold the database open during a save and strand a new HTML file. A lock now fails before report creation. A subsequent save succeeded after the reader closed.
+- A private button helper in a feature could be suggested for reuse across unrelated screens. Directory-based matches now require an exported control.
+- A token in a sibling application could obscure one-off styles. The style analysis now counts values inside the detected app or package.
+- A less-than comparison could count as JSX. JSX coverage now requires parsed JSX. Fixtures and stories no longer supply production UI coverage.
+- A skipped Storybook link could change the report without changing its fingerprint. Profile limits now participate in identity.
+- A repeat assignment with different identities conflicted with immutable evidence. The handoff now identifies the review ID and explains resumption or reassignment.
+
+## Limits
+
+The client checks used local marketplace sources. They exercise package registration and the installed executable. They do not show that a live model on every client will follow a short prompt or that a work machine is running the updated copy. An actual field run is the next release criterion. Static findings remain candidates until verified against the intended behavior and rendered application. See [scope and evidence](init.md), [the previous beta](verification-0.3.md) and [the roadmap](roadmap.md).
 
 ## Reproduce
 
@@ -45,7 +49,3 @@ bash tests/hosts/codex.sh
 bash tests/hosts/claude.sh
 bash tests/hosts/google.sh
 ```
-
-## Limits
-
-Local installation does not test private GitHub authentication from another machine, desktop clients or live provider invocation. The analysis is based on syntax, conventions and eligible files. Barrel exports can add unrelated consumers to impact results. Unknown stacks need manual verification. Chromium checks do not cover every browser, assistive technology, or a real production user journey. The comparison fixtures measure program behavior only. No measured improvement in human design preference or agent performance is claimed.
