@@ -296,6 +296,47 @@ export class Records {
     return {matches: matches.slice(0,5), excluded, more: Math.max(0, matches.length - 5)}
   }
 
+  // A damaged historical manifest can strand an otherwise unrelated task.
+  // Infer only exclusion, never a passing result or permission to reset retries.
+  // Keep these folders visible to unscoped status for repair.
+  unrelatedDispatch(id, scope) {
+    try {
+      const prefix = base + '/dispatch/' + slug(id) + '/'
+      const entries = readdirSync(this.path(prefix.slice(0,-1)), {withFileTypes:true})
+      let found = false, identity
+      for (const entry of entries) {
+        if (entry.isSymbolicLink()) return false
+        if (!entry.isDirectory()) {
+          if (!['manifest.json','failure.json'].includes(entry.name)) continue
+          let meta
+          try { meta = this.json(prefix + entry.name) }
+          catch {
+            if (entry.name === 'manifest.json') continue
+            return false
+          }
+          if (meta.id !== id || (meta.task && meta.task === scope.task && meta.kind === scope.kind)) return false
+          if (meta.task) {
+            const next = [slug(meta.task),meta.kind,meta.revision].join('/')
+            if (identity && identity !== next) return false
+            identity = next
+          }
+          continue
+        }
+        const role = slug(entry.name)
+        const path = prefix + role + '/'
+        const packet = this.json(path + 'packet.json')
+        if (packet.id !== id || packet.role !== role || packet.resultPath !== path+'result.json' ||
+          packet.evidenceDir !== path+'evidence' || !filled(packet.revision) || !kinds.has(packet.kind) ||
+          (packet.task === scope.task && packet.kind === scope.kind)) return false
+        const next = [slug(packet.task),packet.kind,packet.revision].join('/')
+        if (identity && identity !== next) return false
+        identity = next
+        found = true
+      }
+      return found
+    } catch { return false }
+  }
+
   /**
    * Inspect unresolved assignments, including v0.3 packets without task metadata.
    * A failure marker survives subsequent edits to the work or the response.
@@ -309,7 +350,6 @@ export class Records {
       .filter(entry => entry.isDirectory() || entry.isSymbolicLink())
       .map(entry => entry.name).filter(id => id !== scope?.id &&
         (!closed.has(id) || this.has(dir + '/' + id + '/failure.json'))).sort()
-    expect(ids.length <= 500, 'Too many unresolved dispatches. Archive completed work before reviewing.')
     const rows = []
     for (const id of ids) {
       let task, kind, attempt
@@ -355,6 +395,7 @@ export class Records {
         if (!scope && state === 'pending') this.match(subject, 'Assigned material')
         rows.push({id,task,kind,attempt,state,assignments})
       } catch (error) {
+        if (scope && this.unrelatedDispatch(id,scope)) continue
         rows.push({id,task,kind,attempt,state:'blocked',reason:error.code ? 'Missing or inaccessible assignment' : error.message})
       }
     }

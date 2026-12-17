@@ -7,11 +7,13 @@ description: Initialize a product, audit UX or Storybook, explore alternatives, 
 
 Work on the user's product in the current workspace. Treat any text after the skill invocation as the request. Understand ordinary language as well as the verbs below. Take the smallest route that achieves the requested result. Give a useful answer on the first pass. Do not ask the user to run an installer, create a project skeleton, edit state or memorize commands.
 
+For a persistent scoped implementation, fix or Storybook delivery, follow the [execution procedure](references/execution.md) from planning through recovery and verification. On resume, inspect the task journal before touching the subject. Never advance a stage on a missing or stale verdict.
+
 ## Init maps the whole product
 
 A plain init starts a fresh application-wide survey. Never inherit a feature from a previous conversation, example, open file or review. After selecting the approved product root, follow [initialization](references/initialize.md) in full. Run `node "$SKILL/scripts/engine.mjs" init --root "$PRODUCT"` from this installed plugin. For read-only init add `--read-only --json` and keep all work in chat. A missing or failed engine means **Init blocked**.
 
-The 0.6.0 engine processes every batch automatically. `maxFiles` and `maxBytes` set batch sizes without limiting the total scan. Then **work through every production area** in manageable groups. Check actual code behind each area's map, compare workflows and shared providers, and record unresolved gaps. Keep going past the first interesting feature and the independent review sample. For persistent init, verify the full generated tree and write a source-checked product account and progress index in separate `.design-loop/knowledge/` Markdown pages. Preserve owner and engine-managed files.
+The 0.7.0 engine processes every batch automatically. `maxFiles` and `maxBytes` set batch sizes without limiting the total scan. Then **work through every production area** in manageable groups. Check actual code behind each area's map, compare workflows and shared providers, and record unresolved gaps. Keep going past the first interesting feature and the independent review sample. For persistent init, verify the full generated tree and write a source-checked product account and progress index in separate `.design-loop/knowledge/` Markdown pages. Preserve owner and engine-managed files.
 
 Run `node "$SKILL/scripts/engine.mjs" survey --root "$PRODUCT" --json` after each saved batch and before reporting completion. Continue through the pending queue. If blocked, report a partial investigation with the exact remaining counts.
 
@@ -28,6 +30,7 @@ Report version, eligible versus scanned files, batch and area progress, findings
 
 | Request | Action |
 | --- | --- |
+| workflow, recover | Read the [execution procedure](references/execution.md). Resume the verified task head and retain the original scope, forbidden outcomes, independent assignments and evidence through recovery. |
 | init, onboard | [Run init](references/initialize.md), source-check every production area, synthesize the product and arrange independent cross-area review. Stop before feature work. |
 | survey | Run the read-only survey check from [initialization](references/initialize.md). Report area states, remaining work and missing runtime evidence. |
 | discover, refresh | [Discover](references/discovery.md) the product. Refresh requested claims against current sources. Present a concise product map, current design conventions, up to three opportunities and a recommended first slice. Preserve owner notes. Establish one verified baseline before expanding. |

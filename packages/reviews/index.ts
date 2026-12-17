@@ -181,7 +181,7 @@ export function coordinate(root: string, options: { input?: string, write?: bool
     const previous = db.dispatches({ id, task, kind })
     requireValue(!previous.some(r => r.reason), 'Resolve unreadable prior dispatch records before retrying')
     const failed = previous.filter(r => ['rework','escalated'].includes(r.state))
-    const minimum = Math.max(failed.length, ...failed.map(r => r.attempt + 1))
+    const minimum = failed.reduce((count,row)=>Math.max(count,row.attempt+1),failed.length)
     if (attempt > 2 || minimum > 2) {
       report.state = 'escalated'
       report.issues.push('Repair limit exceeded. Escalate the unresolved issue.')

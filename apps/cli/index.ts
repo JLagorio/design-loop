@@ -9,6 +9,7 @@ import { auditDesign } from '../../packages/design/index.js'
 import { history, drift, save } from '../../packages/store/index.js'
 import { storybook } from '../../packages/storybook/index.js'
 import { inspect } from '../../packages/browser/index.js'
+import { workflow } from '../../packages/workflows/index.js'
 import { coordinate } from '../../packages/reviews/index.js'
 import { learn, blind } from '../../packages/learning/index.js'
 import { Records } from '../../skills/design-loop/scripts/records.mjs'
@@ -31,6 +32,7 @@ const help = `Design Loop ${pkg.version}   ·   node engine.mjs COMMAND [--root 
   browser [--build DIR]       Inspect an approved Storybook build or --html PAGE within a build.
     [--ids ID,ID] [--widths 375,1280] [--axe] [--timeout-ms 15000]
     [--capture NEW_DIR] [--baseline DIR] [--keyboard] [--journey FILE]
+  workflow [--task ID | --input FILE [--write]]  Resume a task or apply one guarded event.
   review [--input FILE] [--write]    Dispatch packets or validate independent results.
   learn  [--input FILE] [--write]    Assess corrections and optionally propose a lesson.
   blind --input FILE [--reveal]      Prepare a masked comparison or score returned ballots.
@@ -44,12 +46,12 @@ const flags:Record<string,string[]> = {
   scan:['write'], check:[], design:[], impact:['target'], history:[], drift:[],
   storybook:['target','stage','write','compile','build','ids','widths','capture','axe'],
   browser:['keyboard','journey','build','ids','widths','timeout-ms','axe','capture','baseline','html'],
-  review:['input','write'], learn:['input','write'], blind:['input','reveal'], status:[], recall:[], mcp:[]
+  workflow:['task','input','write'],review:['input','write'], learn:['input','write'], blind:['input','reveal'], status:[], recall:[], mcp:[]
 }
 const str = {type:'string'} as const
 const bool = {type:'boolean'} as const
 const options = {'read-only':bool,author:str,engineering:str,design:str,root:str,json:bool,write:bool,target:str,build:str,ids:str,widths:str,'timeout-ms':str,axe:bool,
-  next:str,stage:bool,compile:bool,keyboard:bool,journey:str,capture:str,baseline:str,html:str,input:str,reveal:bool}
+  next:str,task:str,stage:bool,compile:bool,keyboard:bool,journey:str,capture:str,baseline:str,html:str,input:str,reveal:bool}
 
 function parse(args:string[]) {
   const {values,positionals,tokens} = parseArgs({args,options,allowPositionals:true,tokens:true})
@@ -139,6 +141,11 @@ async function run() {
       return output({...new Records(root).status(),baseline,survey:await surveyStatus(root,baseline)})
     }
     case 'recall': return output(new Records(root).recall(rest))
+    case 'workflow': {
+      const result=workflow(root,{input:v.input,write:v.write,task:v.task})
+      if (!result.ok) process.exitCode=1
+      return output(result)
+    }
     case 'review': {
       const result = coordinate(root,{input:v.input,write:v.write})
       if (!result.ok) process.exitCode = 1
