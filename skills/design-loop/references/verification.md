@@ -1,5 +1,7 @@
 # Independent review for every result
 
+When the host supports subagents, follow [the dispatch procedure](runtime.md#delegate-and-verify). Keep parallel reviews independent. The engine validates their local records. The host is responsible for actual isolation and identity.
+
 Every delivered conclusion needs a check by someone other than its author. A prompt saying "now be the critic" in the author's session is self-review. Distinguish independent technical evidence, owner preference and actual participant research.
 
 ## Run a fresh check

@@ -1,0 +1,126 @@
+import { parseArgs } from 'node:util'
+import pkg from '../../package.json' with {type:'json'}
+import { serve } from '../mcp/index.js'
+import { dependencies, query, scanProduct, type Snapshot } from '../../packages/core/index.js'
+import { productRoot, policy } from '../../packages/core/config.js'
+import { auditDesign } from '../../packages/design/index.js'
+import { history, drift, save } from '../../packages/store/index.js'
+import { inspect } from '../../packages/browser/index.js'
+import { coordinate } from '../../packages/reviews/index.js'
+import { learn, blind } from '../../packages/learning/index.js'
+import { Records } from '../../skills/design-loop/scripts/records.mjs'
+
+const help = `Design Loop ${pkg.version}   ·   node engine.mjs COMMAND [--root DIR] [--json]
+
+  scan [--write]              Map sources, stories and design signals. Save a local snapshot on request.
+  check                       Fail on incomplete static coverage or configured findings.
+  design                      Inspect tokens, scales and design findings.
+  impact FILE_OR_NODE         Find reverse dependencies.
+  history | drift             List local snapshots or compare current sources with the last save.
+  browser [--build DIR]       Inspect an approved Storybook build or --html PAGE within a build.
+    [--ids ID,ID] [--widths 375,1280] [--axe] [--timeout-ms 15000]
+    [--capture NEW_DIR] [--baseline DIR]
+  review [--input FILE] [--write]    Dispatch packets or validate independent results.
+  learn  [--input FILE] [--write]    Assess corrections and optionally propose a lesson.
+  blind --input FILE [--reveal]      Prepare a masked comparison or score returned ballots.
+  status | recall [TERM...]          Recheck current decisions and adopted lessons.
+  mcp --root DIR                     Serve read-only project tools over stdio.
+
+Paths other than --root are relative to the selected product. No install or project build is performed.`
+
+const flags:Record<string,string[]> = {
+  scan:['write'], check:[], design:[], impact:['target'], history:[], drift:[],
+  browser:['build','ids','widths','timeout-ms','axe','capture','baseline','html'],
+  review:['input','write'], learn:['input','write'], blind:['input','reveal'], status:[], recall:[], mcp:[]
+}
+const str = {type:'string'} as const
+const bool = {type:'boolean'} as const
+const options = {root:str,json:bool,write:bool,target:str,build:str,ids:str,widths:str,'timeout-ms':str,axe:bool,
+  capture:str,baseline:str,html:str,input:str,reveal:bool}
+
+function parse(args:string[]) {
+  const {values,positionals,tokens} = parseArgs({args,options,allowPositionals:true,tokens:true})
+  const [op,...rest] = positionals
+  if (!Object.hasOwn(flags,op)) throw Error('Unknown command. Use --help.')
+  const allowed = ['root',...(op === 'mcp' ? [] : ['json']),...flags[op]]
+  const seen = new Set<string>()
+  for (const token of tokens) {
+    if (token.kind !== 'option') continue
+    if (!allowed.includes(token.name) || seen.has(token.name) || token.value?.trim() === '')
+      throw Error('Invalid or repeated option --' + token.name)
+    seen.add(token.name)
+  }
+  if (op === 'impact') {
+    if (rest.length + Number(!!values.target) !== 1) throw Error('Select a file or node for impact')
+  } else if (op !== 'recall' && rest.length) throw Error('Unexpected argument')
+  if (op === 'mcp' && !values.root) throw Error('Select one product with --root')
+  return {op,rest,values,root:productRoot(values.root ?? process.cwd())}
+}
+
+function summary(data: Snapshot) {
+  const c = data.counts
+  return [
+    'Design Loop  ·  ' + c.files + ' sources  ·  ' + c.components + ' components  ·  ' +
+      c.stories + ' stories  ·  ' + c.tokens + ' tokens  ·  ' + c.edges + ' edges',
+    'Static check ' + (data.gate.ok ? 'passed' : 'blocked') + '  ·  ' + c.findings +
+      ' findings  ·  threshold ' + data.gate.failOn,
+    ...data.gate.reasons, ...data.limits.slice(0,10),
+    ...data.findings.slice(0,12).map(f => f.file + ':' + f.line + '  ' + f.rule + '  ' + f.message),
+    'Source ' + data.sourceDigest.slice(0,16) + '  ·  Use --json for all evidence.'
+  ].join('\n')
+}
+
+async function run() {
+  const args = process.argv.slice(2)
+  if (!args.length || args.includes('--help')) return console.log(help)
+  if (args.length===1 && args[0]==='--version') return console.log(pkg.version)
+  const {op,rest,values:v,root} = parse(args)
+  function output(data:unknown, label?:string) {
+    if (!v.json && label) console.log(label.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g,''))
+    else console.log(JSON.stringify(data,null,v.json ? 0 : 2))
+  }
+  switch(op) {
+    case 'mcp': return serve(root,(name,args) => query(root,name,args))
+    case 'history': return output(await history(root))
+    case 'drift': return output(await drift(root,scanProduct(root)))
+    case 'scan':
+    case 'check': {
+      const data = scanProduct(root)
+      if (op === 'check' && !data.gate.ok) process.exitCode = 1
+      if (!v.write) return output(data,summary(data))
+      const saved = await save(root,data)
+      return output({...data,saved},summary(data)+'\nSaved '+saved.report)
+    }
+    case 'design': return output(auditDesign(root,policy(root)))
+    case 'impact': return output(dependencies(root,v.target ?? rest[0]))
+    case 'status': return output(new Records(root).status())
+    case 'recall': return output(new Records(root).recall(rest))
+    case 'review': {
+      const result = coordinate(root,{input:v.input,write:v.write})
+      if (!result.ok) process.exitCode = 1
+      return output(result)
+    }
+    case 'learn': return output(learn(root,{input:v.input,write:v.write}))
+    case 'blind': {
+      if (!v.input) throw Error('Provide comparison data with --input')
+      return output(blind(root,{input:v.input,reveal:v.reveal}))
+    }
+    case 'browser': {
+      const defaults = policy(root).browser
+      const widths = v.widths?.split(',').map(Number) ?? defaults.widths
+      if (widths.length>12) throw Error('Select at most 12 widths per run')
+      const result = await inspect(root,{widths, build:v.build,ids:v.ids?.split(','),html:v.html,
+        axe:v.axe ?? defaults.axe, capture:v.capture,baseline:v.baseline,
+        timeoutMs:v['timeout-ms'] === undefined ? defaults.timeoutMs : Number(v['timeout-ms'])})
+      if (!result.ok) process.exitCode = 1
+      return output(result)
+    }
+  }
+}
+
+run().catch(error => {
+  const message = error instanceof Error ? error.message : 'Unexpected failure'
+  if (process.argv.includes('--json')) console.error(JSON.stringify({error:message}))
+  else console.error('Design Loop · '+message.replace(/[\x00-\x1f\x7f]/g,' '))
+  process.exitCode = 2
+})

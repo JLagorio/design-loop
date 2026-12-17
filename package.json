@@ -1,0 +1,31 @@
+{
+  "name": "design-loop",
+  "version": "0.3.0",
+  "description": "Product discovery, design analysis, independently reviewed delivery and learning",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.18.0 || >=24.11.0"
+  },
+  "devDependencies": {
+    "@babel/parser": "8.1.8",
+    "@types/node": "22.20.8",
+    "ajv": "8.20.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.0",
+    "postcss": "8.5.35",
+    "smol-toml": "1.9.1",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check:types": "tsc --noEmit",
+    "check:dist": "node scripts/build.mjs --check",
+    "test": "node --import tsx --test tests/*.test.mjs tests/engine/*.test.ts",
+    "test:browser": "node --import tsx --test tests/engine/browser.test.ts",
+    "evaluate": "node evaluations/run.mjs",
+    "check": "npm run check:types && npm run check:dist && npm test && npm run evaluate",
+    "dl": "node skills/design-loop/scripts/engine.mjs"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "retry-audit-r1",
+  "task": "retry",
+  "kind": "audit",
+  "author": "author-a",
+  "goal": "Check whether retrying a failed save preserves the draft.",
+  "files": ["app/editor.ts", "test/retry.json"],
+  "cases": [
+    {"id": "S1", "expected": "The draft survives the first failed save."},
+    {"id": "S2", "expected": "Retry saves the original draft once."}
+  ],
+  "roles": ["product", "engineering"],
+  "reviewers": {"product": "observer-b", "engineering": "observer-c"},
+  "attempt": 0,
+  "dependsOn": []
+}

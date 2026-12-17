@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "seed": "synthetic-example-use-a-new-private-seed",
+  "authors": [
+    "maker"
+  ],
+  "pairs": [
+    {
+      "id": "inspect",
+      "prompt": "Open the fourth filtered result and press Escape. Identify which item now has focus.",
+      "baseline": "s-248bc3",
+      "candidate": "s-83df12"
+    },
+    {
+      "id": "removed",
+      "prompt": "Open an item, simulate its removal and return to the list. Verify the next keyboard action.",
+      "baseline": "s-a075f3",
+      "candidate": "s-8dc79a"
+    }
+  ],
+  "ballots": [
+    {
+      "reviewer": "synthetic-observer",
+      "assignment": "beec33410c2d475dde3d89cdb66882d1c02e9d7cbb2cdae81dad10980f462232",
+      "ratings": [
+        {
+          "id": "inspect",
+          "a": {
+            "completion": true,
+            "recovery": true,
+            "clarity": 5,
+            "hierarchy": 5
+          },
+          "b": {
+            "completion": true,
+            "recovery": true,
+            "clarity": 3,
+            "hierarchy": 4
+          },
+          "observation": "Both completed. One made the focus ring easier to see."
+        },
+        {
+          "id": "removed",
+          "a": {
+            "completion": true,
+            "recovery": true,
+            "clarity": 3,
+            "hierarchy": 4
+          },
+          "b": {
+            "completion": true,
+            "recovery": false,
+            "clarity": 5,
+            "hierarchy": 5
+          },
+          "observation": "The clearer layout lost focus after removal."
+        }
+      ]
+    }
+  ]
+}

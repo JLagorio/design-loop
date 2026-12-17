@@ -1,0 +1,49 @@
+name: Verify Design Loop
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      STORYBOOK_DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            examples/storybook/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+        working-directory: examples/storybook
+      - run: npx --no-install playwright install --with-deps chromium
+        working-directory: examples/storybook
+      - run: npm run check
+        working-directory: examples/storybook
+      - run: npm run check
+        env:
+          BROWSER_FIXTURE: examples/storybook
+      - run: node tests/storybook-browser.mjs
+      - run: node tests/storybook-visual.mjs
+      - run: node skills/design-loop/scripts/engine.mjs browser --root examples/storybook --axe --json
+  standalone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.18.0
+      - run: node evaluations/run.mjs

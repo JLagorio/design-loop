@@ -213,3 +213,17 @@ test('dependent checks must include the actual work',t=>{
   put('.design-loop/reviews/trial.json',h)
   assert.throws(()=>db.review('trial'),/work itself/)
 })
+
+test('two adopted procedures with the same scope and trigger are withheld until resolved',t=>{
+  const {db,put,review,accept,candidate}=fixture(t)
+  review('audit','audit')
+  for (const id of ['first','second']) {
+    candidate(id)
+    review(id,'lesson',['audit'])
+    accept(id)
+  }
+  assert.deepEqual(db.recall().matches,[])
+  assert.equal(db.recall().excluded.length,2)
+  put('.design-loop/retired/first.json',{})
+  assert.equal(db.recall().matches[0].id,'second')
+})

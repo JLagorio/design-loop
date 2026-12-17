@@ -30,6 +30,7 @@ if [[ $mode != agy ]]; then
   extension="$sandbox/home/.gemini/extensions/design-loop"
   grep -Fq "$extension/skills/design-loop/SKILL.md" "$sandbox/gemini.txt"
   diff -r "$repo/skills" "$extension/skills"
+  test "$(node "$extension/skills/design-loop/scripts/engine.mjs" --version)" = "$(node -p "require('$repo/plugin.json').version")"
   host gemini extensions uninstall design-loop
   test ! -e "$extension"
   echo "PASS · Gemini CLI installed, discovered and removed Design Loop"
@@ -50,6 +51,7 @@ assert.deepEqual(plugin.skills, ['design-loop'])
 JS
   plugin="$sandbox/home/.gemini/config/plugins/design-loop"
   diff -r "$repo/skills" "$plugin/skills"
+  test "$(node "$plugin/skills/design-loop/scripts/engine.mjs" --version)" = "$(node -p "require('$repo/plugin.json').version")"
   host agy plugin uninstall design-loop
   test ! -e "$plugin"
   echo "PASS · Antigravity CLI validated, installed, discovered and removed Design Loop"

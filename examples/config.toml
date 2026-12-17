@@ -1,0 +1,13 @@
+# Optional. Copy only the settings you need to .design-loop/config.toml.
+version = 1
+
+[analysis]
+maxFiles = 1500
+
+[gate]
+failOn = "warning"
+
+[browser]
+widths = [375, 768, 1280]
+timeoutMs = 15000
+axe = true

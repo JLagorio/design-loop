@@ -37,6 +37,8 @@ assert.equal(plugin.scope, 'user')
 assert.equal(plugin.version, manifest.version)
 const file = '/skills/design-loop/SKILL.md'
 assert.deepEqual(fs.readFileSync(plugin.installPath + file), fs.readFileSync(repo + file))
+const engine = plugin.installPath + '/skills/design-loop/scripts/engine.mjs'
+assert.equal(require('node:child_process').execFileSync(process.execPath,[engine,'--version'],{encoding:'utf8'}).trim(), manifest.version)
 const events = fs.readFileSync(dir + '/startup.jsonl', 'utf8').trim().split('\n').map(JSON.parse)
 const response = events.find(event => event.response?.request_id === 'list')?.response
 assert.equal(response?.subtype, 'success')

@@ -2,7 +2,11 @@
 
 **A private product design plugin for Codex, Claude Code, Gemini CLI and Antigravity.** Install it once in each client you use. Open an application and ask it to learn the product, evaluate a workflow, prototype alternatives or build a verified slice.
 
-The plugin carries the method. Your application keeps its own evidence, decisions and lessons. The installer from v0.1 is gone. No Python, project bootstrap script, always-on server or separate agent framework is required.
+**0.3.0 · Private beta** — The plugin ships a compiled TypeScript engine. Your application keeps its own evidence, decisions and lessons. No Python installer, per-project package install, always-on service or separate agent framework is required.
+
+Ask it to **“Trace this button through the app, show what changed since the last review, and test its Storybook states on mobile.”** It can follow a source dependency, explain who uses it, flag a changed token, run the actual story in Chromium and ask a separate reviewer to reproduce the issue. Each step reports what it could verify.
+
+[How it works](docs/runtime.md) · [Independent verification](docs/verification.md) · [Storybook and browser checks](docs/browser.md) · [Learning](docs/learning-engine.md)
 
 ## Install
 
@@ -49,7 +53,23 @@ The plugin never rewrites itself or silently transfers customer or company knowl
 - [Repair desk](examples/repair-desk/prototype.html) is an interactive prototype. Search Nikon, choose the rush repair, try Cancel, Confirm and Undo.
 - [Storybook](examples/storybook/README.md) isolates the repair assignment component into seven states. Includes a real Storybook build, browser checks, axe-core and visual comparisons. The example's developer dependencies are separate from plugin installation.
 
-## What is inside
+## Inside the plugin
+
+| Layer | What runs |
+| --- | --- |
+| [Native entry point](skills/design-loop/SKILL.md) and [CLI](apps/cli/index.ts) | One skill per client selects the workflow and calls the shipped engine. |
+| [Discovery](packages/discovery/README.md) | JavaScript and TypeScript syntax trees, imports, JSX, CSS tokens, story associations and reverse dependencies. |
+| [Design audit](docs/design-audit.md) | Tokens, scales, duplicated styles, contrast, focus and keyboard signals with file and line references. |
+| [History](packages/store/index.ts) | Local SQLite snapshots, offline HTML reports and changes since the last save. |
+| [Browser verification](docs/browser.md) | Storybook play results, viewport checks, accessible names, optional axe and screenshot comparisons. |
+| [Independent reviews](docs/reviews.md) | Role assignments, separate evidence, revision checks, repair limits and escalation. |
+| [Learning](docs/learning-engine.md) | Repeated corrections, matched trials, blind comparisons, proposals and recall after owner adoption. |
+| [Optional MCP](docs/mcp.md) | Five read-only tools bound to one product over stdio. |
+| [Configuration](examples/config.toml) and [verification](.github/workflows/verify.yml) | Validated project defaults, a reproducible bundle and automated test suites. |
+
+The agent can work on any stack through the product and design procedures. Automated source analysis is strongest for JS, TS, JSX and CSS. Browser checks require a trusted local build and the project's Playwright toolchain. Missing coverage is reported explicitly.
+
+## More guides
 
 A single [entry skill](skills/design-loop/SKILL.md) selects the relevant specialist guides. No need to manage a menu of prompts. Optional Node helpers run under the agent when available. Without them, agents can inspect files and perform reviews manually. Storybook builds still require the target project's normal toolchain.
 

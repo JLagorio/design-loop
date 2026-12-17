@@ -1,0 +1,286 @@
+import { realpath } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import type { Browser, Page, chromium } from 'playwright-core';
+import { evidence, evidencePaths, type PngCodec } from './snapshots.js';
+import { inventory, origin, pathIn, serve, within, type Target } from './static.js';
+
+export interface BrowserOptions {
+  build?: string;
+  html?: string;
+  ids?: string[];
+  widths?: number[];
+  timeoutMs?: number;
+  axe?: boolean;
+  capture?: string;
+  baseline?: string;
+}
+export interface BrowserFinding {
+  rule: string;
+  severity: 'error' | 'warning' | 'info';
+  file: string;
+  line: number;
+  id: string;
+  width: number;
+  message: string;
+}
+export interface BrowserCase {
+  id: string;
+  width: number;
+  ok: boolean;
+  play: 'passed' | 'failed' | 'not-defined' | 'unverified' | 'not-applicable';
+  axe: 'passed' | 'failed' | 'skipped' | 'unverified';
+  screenshot?: string;
+  changedPixels?: number;
+  maxDelta?: number;
+}
+export interface BrowserReport {
+  ok: boolean;
+  cases: BrowserCase[];
+  findings: BrowserFinding[];
+  limits: string[];
+}
+
+type StoryWindow = Window & {
+  __STORYBOOK_PREVIEW__?: {
+    currentRender?: { phase?: string; story?: { id?: string; playFunction?: unknown } };
+  };
+  __STORYBOOK_ADDONS_CHANNEL__?: {
+    last(event: string): [{ storyId: string; status: string }] | undefined;
+  };
+};
+type AxeWindow = Window & {
+  axe: {
+    run(element: Element | Document): Promise<{
+      passes: unknown[];
+      violations: { id: string; help: string; nodes: { target: string[] }[] }[];
+      incomplete: { id: string }[];
+    }>;
+  };
+};
+type Report = (rule: string, message: string, severity?: BrowserFinding['severity']) => void;
+
+function dependency<T>(project: string, names: string[]): T {
+  const load = createRequire(join(project, 'package.json'));
+  for (const name of names) {
+    let entry: string;
+    try {
+      entry = load.resolve(name);
+    } catch {
+      continue;
+    }
+    if (within(join(project, 'node_modules'), entry)) return load(entry) as T;
+  }
+  throw new Error('Missing project-local dependency: ' + names.join(' or '));
+}
+
+async function waitForStory(page: Page, target: Target, result: BrowserCase, report: Report) {
+  // A mounted component can still be mid-play. Wait for Storybook's terminal lifecycle event.
+  const ready = await page.waitForFunction(id => {
+    const storybook = window as StoryWindow;
+    const render = storybook.__STORYBOOK_PREVIEW__?.currentRender;
+    const events = storybook.__STORYBOOK_ADDONS_CHANNEL__;
+    const done = events?.last?.('storyFinished')?.[0];
+    const failed = document.body.matches('.sb-show-errordisplay,.sb-show-nopreview')
+      || render?.phase === 'errored' || !!events?.last?.('playFunctionThrewException');
+    const finished = done?.storyId === id || (render?.story?.id === id && render?.phase === 'finished');
+    if (!failed && !finished) return false;
+    return {
+      failed: failed || (done?.storyId === id && done.status !== 'success'),
+      hasPlay: typeof render?.story?.playFunction === 'function',
+      success: done?.storyId === id && done.status === 'success',
+    };
+  }, target.id);
+  const status = await ready.jsonValue();
+  if (!status) throw new Error('Storybook did not finish');
+  if (status.failed) {
+    result.play = (status.hasPlay || target.hasPlay) ? 'failed' : 'unverified';
+    report('storybook.failed', 'Storybook reported a failed render, play or assertion');
+    return false;
+  }
+  if (status.hasPlay && status.success) {
+    result.play = 'passed';
+  } else if (target.hasPlay || status.hasPlay) {
+    report('storybook.unverified', 'Could not verify execution of the declared play function');
+  } else {
+    result.play = 'not-defined';
+    report('storybook.no-play', 'No play function detected. Only the rendered state was checked.', 'warning');
+  }
+  return true;
+}
+
+async function accessibility(page: Page, scope: string, source: string, item: BrowserCase, report: Report) {
+  await page.addScriptTag({ content: source });
+  const checks = await page.evaluate(async selector => {
+    const root = selector ? document.querySelector(selector) : document;
+    if (!root) throw new Error('Cannot find accessibility scope');
+    const audit = await (window as unknown as AxeWindow).axe.run(root);
+    return {
+      passes: audit.passes.length,
+      violations: audit.violations.map(rule => ({
+        id: rule.id, help: rule.help, count: rule.nodes.length, first: rule.nodes[0]?.target.join(' '),
+      })),
+      incomplete: audit.incomplete.map(rule => rule.id),
+    };
+  }, scope);
+  item.axe = checks.passes && !checks.violations.length ? 'passed' : 'failed';
+  if (!checks.passes) report('axe.empty', 'No axe rules passed. Check the rendered scope.');
+  for (const rule of checks.violations) {
+    report('axe.' + rule.id, rule.help + ' (' + rule.count + '). First target ' + rule.first);
+  }
+  if (checks.incomplete.length) report('axe.incomplete', 'Review manually: ' + checks.incomplete.join(', '), 'warning');
+}
+
+const height = 812;
+const roles = ['button', 'link', 'checkbox', 'radio', 'switch', 'textbox', 'searchbox', 'combobox',
+  'slider', 'spinbutton', 'listbox', 'tab', 'menuitem'] as const;
+
+async function runCase(
+  browser: Browser, build: string, target: Target, item: BrowserCase, timeout: number,
+  report: Report, story: boolean, axe?: string, snapshots?: Awaited<ReturnType<typeof evidence>>,
+) {
+  const context = await browser.newContext({
+    viewport: { width: item.width, height }, locale: 'en-US', timezoneId: 'UTC', colorScheme: 'light',
+    reducedMotion: 'reduce', deviceScaleFactor: 1, serviceWorkers: 'block', acceptDownloads: false,
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    if (!context.routeWebSocket) throw new Error('Update Playwright to a version with WebSocket routing');
+    await serve(context, build, report);
+    const page = await context.newPage();
+    page.setDefaultTimeout(timeout);
+    page.on('pageerror', error => report('browser.exception', error.message));
+    page.on('console', entry => {
+      if (entry.type() === 'error') report('browser.console', entry.text());
+    });
+    context.on('page', popup => {
+      report('browser.popup', 'Unexpected additional page');
+      void popup.close().catch(() => {});
+    });
+    const inspectPage = async () => {
+      const path = target.file.split('/').map(encodeURIComponent).join('/');
+      const url = new URL(path, origin);
+      if (story) url.search = new URLSearchParams({ id: target.id, viewMode: 'story' }).toString();
+      await page.goto(url.href);
+      if (story && !await waitForStory(page, target, item, report)) return;
+      const scope = story ? '#storybook-root' : '';
+      const root = page.locator(scope || 'body');
+      await root.waitFor({ state: 'attached' });
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise(requestAnimationFrame);
+      });
+      const rendered = await root.evaluate(element => {
+        // A sized layout wrapper and innerText both survive opacity:0. Inspect actual
+        // text runs and controls/media, checking inherited visibility before geometry.
+        const visibility = { checkOpacity: true, checkVisibilityCSS: true };
+        const content = 'button,input,select,textarea,meter,progress,img,canvas,video,audio[controls],'
+          + 'svg :is(path,rect,circle,ellipse,polygon,polyline,line,use,image)';
+        const range = document.createRange();
+        const scopes: Node[] = [element];
+        for (const scope of scopes) {
+          const walker = document.createTreeWalker(scope, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            let box: DOMRect;
+            if (node instanceof Element) {
+              if (node.shadowRoot) scopes.push(node.shadowRoot);
+              if (!node.matches(content) || !node.checkVisibility(visibility)) continue;
+              if (node instanceof HTMLImageElement && !node.naturalWidth) continue;
+              box = node.getBoundingClientRect();
+            } else {
+              if (!node.textContent?.trim()) continue;
+              let owner = node.parentElement;
+              while (owner && getComputedStyle(owner).display === 'contents') owner = owner.parentElement;
+              if (!owner?.checkVisibility(visibility)) continue;
+              range.selectNodeContents(node);
+              box = range.getBoundingClientRect();
+            }
+            if (box.width > 0 && box.height > 0 && box.bottom > 0 && box.right > 0 && box.left < innerWidth) return true;
+          }
+        }
+        return false;
+      });
+      if (!rendered || !await root.isVisible()) report('browser.empty', 'No visible content in the rendered surface');
+      const width = await page.evaluate(() => document.documentElement.scrollWidth);
+      if (width > item.width) report('layout.overflow', 'Document width ' + width + 'px exceeds ' + item.width + 'px');
+      for (const role of roles) {
+        const count = await root.getByRole(role, { name: /^$/ }).count();
+        if (count) report('a11y.unnamed', count + ' ' + role + ' control(s) with no accessible name');
+      }
+      if (axe) await accessibility(page, scope, axe, item, report);
+      if (snapshots) {
+        const image = await page.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide', scale: 'css' });
+        const { name, diff } = await snapshots.record(item.id, item.width, image);
+        item.screenshot = name;
+        if (diff) {
+          item.changedPixels = diff.changedPixels;
+          item.maxDelta = diff.maxDelta;
+          if (diff.changed) report('visual.changed', diff.message);
+        }
+      }
+    };
+    await Promise.race([
+      inspectPage(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Timed out after ' + timeout + 'ms')), timeout);
+      }),
+    ]);
+  } catch (error) {
+    report('browser.incomplete', error instanceof Error ? error.message : 'Page inspection failed');
+  } finally {
+    clearTimeout(timer);
+    await context.close();
+  }
+}
+
+export async function inspect(root: string, opts: BrowserOptions = {}): Promise<BrowserReport> {
+  const project = await realpath(root);
+  const folder = opts.build ?? 'storybook-static';
+  const widths = opts.widths ?? [375, 1280];
+  const timeout = opts.timeoutMs ?? 15_000;
+  if (!widths.length || new Set(widths).size !== widths.length ||
+      widths.some(width => !Number.isInteger(width) || width < 1 || width > 8192)) {
+    throw new Error('Expected unique integer viewport widths between 1 and 8192');
+  }
+  if (!Number.isInteger(timeout) || timeout < 1 || timeout > 300_000) throw new Error('Invalid timeout');
+  const build = await pathIn(project, folder, 'directory');
+  const targets = await inventory(build, opts.ids, opts.html);
+  const paths = await evidencePaths(project, build, opts.capture, opts.baseline);
+  const { chromium: driver } = dependency<{ chromium: typeof chromium }>(project, ['playwright', 'playwright-core']);
+  const axe = opts.axe ? dependency<{ source: string }>(project, ['axe-core']).source : undefined;
+  const png = paths?.source ? dependency<{ PNG: PngCodec }>(project, ['pngjs']).PNG : undefined;
+  if (opts.axe && (typeof axe !== 'string' || !axe)) throw new Error('Invalid project-local axe-core');
+  if (paths?.source && !png?.sync?.read) throw new Error('Invalid project-local pngjs');
+  const cases: BrowserCase[] = [];
+  const findings: BrowserFinding[] = [];
+  const limits = ['Chromium only. Review keyboard, assistive technology and product behavior independently.'];
+  if (!axe) limits.push('axe-core was not requested. Accessible name checks cover common control roles.');
+  if (!paths?.source) limits.push('No visual baseline compared.');
+  const browser = await driver.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  try {
+    const snapshots = paths && await evidence(paths, {
+      engine: 1, platform: process.platform + '-' + process.arch, chromium: browser.version(),
+      ids: targets.map(t => t.id), widths, height, mode: opts.html ? 'html' : 'storybook',
+    }, png);
+    for (const target of targets) {
+      for (const width of widths) {
+        const id = target.id;
+        const item: BrowserCase = {
+          id, width, ok: true, play: opts.html ? 'not-applicable' : 'unverified', axe: opts.axe ? 'unverified' : 'skipped',
+        };
+        cases.push(item);
+        const report: Report = (rule, detail, severity = 'error') => {
+          if (severity === 'error') item.ok = false;
+          const message = detail.replace(/[\r\n]+/g, ' ').slice(0, 400);
+          findings.push({ rule, severity, file: join(folder, target.file), line: 1, id, width, message });
+        };
+        await runCase(browser, build, target, item, timeout, report, !opts.html, axe, snapshots);
+      }
+    }
+    const ok = cases.every(item => item.ok);
+    if (ok) await snapshots?.finish();
+    return { ok, cases, findings, limits };
+  } finally {
+    await browser.close();
+  }
+}

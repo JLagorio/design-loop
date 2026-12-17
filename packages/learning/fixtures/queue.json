@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "observations": [
+    {
+      "id": "note-dismiss",
+      "task": "dismiss-inspection",
+      "author": "maker",
+      "topic": "return-focus",
+      "scope": "Filtered queues",
+      "correction": "Restore focus to the originating item",
+      "evidence": "evidence/dismiss.txt",
+      "review": "audit-dismiss"
+    },
+    {
+      "id": "note-cancel",
+      "task": "cancel-edit",
+      "author": "maker",
+      "topic": "return-focus",
+      "scope": "Filtered queues",
+      "correction": "Restore focus to the originating item",
+      "evidence": "evidence/cancel.txt",
+      "review": "audit-cancel"
+    }
+  ],
+  "trials": [
+    {
+      "topic": "return-focus",
+      "scope": "Filtered queues",
+      "author": "maker",
+      "reviewer": "replayer",
+      "review": "replay-focus",
+      "metric": "Wrong-item returns per ten scripted dismissals",
+      "direction": "lower",
+      "guardrail": "Every dismissal completes by keyboard without exposing a removed item",
+      "trigger": "A user dismisses a detail view in a filtered queue",
+      "steps": [
+        "Capture the initiating item's stable ID and query.",
+        "When dismissing, restore the query and focus the initiating control if it is still visible."
+      ],
+      "exception": "If the item disappears, focus the nearest permitted row or the queue heading.",
+      "test": "Replay dismissal, cancellation and removal with the keyboard and verify the focused element.",
+      "revisit": "Repeat on changes to navigation, filtering or permissions.",
+      "tags": ["queue", "focus", "dismiss"],
+      "supersedes": [],
+      "cases": [
+        {
+          "id": "inspect",
+          "kind": "original",
+          "fixture": "filtered-inspection-1280-r1",
+          "before": 4,
+          "after": 0,
+          "guardrailBefore": true,
+          "guardrailAfter": true,
+          "evidence": "evidence/compare.txt"
+        },
+        {
+          "id": "cancel",
+          "kind": "transfer",
+          "fixture": "cancel-edit-390-r1",
+          "before": 3,
+          "after": 1,
+          "guardrailBefore": true,
+          "guardrailAfter": true,
+          "evidence": "evidence/compare.txt"
+        },
+        {
+          "id": "removed",
+          "kind": "adverse",
+          "fixture": "row-removed-1280-r1",
+          "before": 0,
+          "after": 0,
+          "guardrailBefore": true,
+          "guardrailAfter": true,
+          "evidence": "evidence/compare.txt"
+        }
+      ]
+    }
+  ]
+}

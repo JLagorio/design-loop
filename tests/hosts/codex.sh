@@ -38,6 +38,8 @@ require('node:readline').createInterface({input:server.stdout}).on('line', line=
     assert.ok(matched[0].enabled)
     assert.ok(['design-loop','design-loop:design-loop'].includes(matched[0].name))
     assert.deepEqual(fs.readFileSync(matched[0].path), fs.readFileSync(repo+'/skills/design-loop/SKILL.md'))
+    const engine = require('node:path').join(require('node:path').dirname(matched[0].path),'scripts','engine.mjs')
+    assert.equal(require('node:child_process').execFileSync(process.execPath,[engine,'--version'],{encoding:'utf8'}).trim(), installed.version)
     console.log('PASS · Codex app-server registered '+matched[0].name)
     discovered=true
     server.stdin.end()

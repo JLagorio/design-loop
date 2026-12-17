@@ -12,7 +12,7 @@ const needs = {prototype: 'options', design: 'prototype', build: 'design'}
 const fail = message => { throw new Error(message) }
 const expect = (test, message) => { if (!test) fail(message) }
 const filled = s => typeof s === 'string' && !!s.trim() && !/^(todo|tbd|unknown|placeholder)$/i.test(s.trim())
-const clean = s => s.trim().toLowerCase()
+const clean = s => s.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ')
 const slug = s => {
   expect(typeof s === 'string' && /^[a-z][a-z0-9-]{0,79}$/.test(s), 'Invalid record ID')
   return s
@@ -98,6 +98,28 @@ export class Records {
       fields(c, ['case','expected','observed','evidence'])
       expect(c.result === 'pass' && r.evidence.files.includes(c.evidence), 'Unverified check or unbound evidence')
     }
+    if (r.reviewers !== undefined) {
+      expect(array(r.reviewers) && r.reviewers.map(x => x.reviewer).join(', ') === r.reviewer, 'Invalid review roster')
+      const people = new Set([clean(r.author)]), roles = new Set()
+      let total = 0
+      for (const x of r.reviewers) {
+        fields(x, ['role','reviewer'])
+        expect(!people.has(clean(x.reviewer)) && !roles.has(x.role), 'Each role needs a distinct reviewer')
+        people.add(clean(x.reviewer))
+        roles.add(x.role)
+        if (x.resultPath === undefined && !r.reviewers.some(p => p.resultPath !== undefined)) continue
+        expect(x.resultPath === base + '/dispatch/' + id + '/' + slug(x.role) + '/result.json' &&
+          r.evidence.files.includes(x.resultPath), 'Missing reviewer result')
+        const result = this.json(x.resultPath)
+        const checks = r.checks.filter(c => c.reviewer === x.reviewer && c.role === x.role)
+        expect(result.id === id && result.role === x.role && result.reviewer === x.reviewer &&
+          result.verdict === 'pass' && array(result.checks) && checks.length === result.checks.length &&
+          result.checks.every(k => checks.some(c => c.case === k.case && c.observed === k.observed &&
+            c.result === k.result && c.evidence === k.evidence)), 'Reviewer results disagree with the receipt')
+        total += checks.length
+      }
+      if (total) expect(total === r.checks.length, 'Unassigned checks in receipt')
+    }
     const deps = r.dependsOn ?? []
     expect(validIdList(deps), 'Invalid review references')
     const prior = deps.map(dep => {
@@ -118,7 +140,20 @@ export class Records {
       'Verification requires the reviewed implementation')
     if (r.kind === 'lesson') expect(prior.some(d => ['verify','audit','init','refresh','prototype'].includes(d.kind)),
       'A lesson needs an independently checked source')
-    if (r.kind === 'lesson') this.lessonFields(r)
+    if (r.kind === 'lesson') {
+      const {provenance} = this.lessonFields(r)
+      if (provenance !== undefined) {
+        expect(provenance && r.subject.files.includes(provenance.input) &&
+          this.snapshot([provenance.input]).digest === provenance.digest, 'Bind the unchanged learning batch')
+        expect(array(provenance.reviews) && validIdList(provenance.reviews) &&
+          provenance.reviews.includes(provenance.trial) && provenance.reviews.every(dep => deps.includes(dep)),
+          'Require all learning source reviews and the trial')
+        expect(array(provenance.caseIds) && provenance.caseIds.every(key => r.checks.some(c => c.case === key)),
+          'Repeat each trial case in the lesson review')
+        expect(this.snapshot(provenance.reviews.map(dep => base + '/reviews/' + dep + '.json')).digest ===
+          provenance.reviewDigest, 'Source reviews changed. Re-evaluate the lesson.')
+      }
+    }
     return r
   }
 
@@ -151,6 +186,13 @@ export class Records {
     return entry
   }
 
+  conflicts(a, b) {
+    return a.id !== b.id && clean(a.scope) === clean(b.scope) &&
+      (clean(a.trigger) === clean(b.trigger) ||
+        (filled(a.provenance?.topic) && filled(b.provenance?.topic) &&
+          clean(a.provenance.topic) === clean(b.provenance.topic)))
+  }
+
   recall(words = []) {
     const usable = [], excluded = []
     for (const id of this.ids('knowledge')) {
@@ -162,6 +204,10 @@ export class Records {
     }
     const matches = []
     for (const entry of usable) {
+      if (usable.some(other => this.conflicts(entry, other))) {
+        excluded.push({id:entry.id,reason:'Conflicting active lessons. Reconcile before reuse.'})
+        continue
+      }
       const terms = [entry.scope, entry.trigger, ...entry.tags].join(' ').toLowerCase()
       const score = words.filter(w => terms.includes(clean(w))).length
       if (!words.length || score) {
@@ -202,7 +248,7 @@ function main(args) {
   fail('Use snapshot FILE..., check ID, gate ID, status or recall [TERM...] [--root DIR]')
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url.endsWith('/records.mjs') && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try { console.log(JSON.stringify(main(process.argv.slice(2)), null, 2)) }
   catch(error) { console.error(error.code || error.message); process.exitCode = 1 }
 }

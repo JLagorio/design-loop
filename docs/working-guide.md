@@ -36,6 +36,9 @@ The work runs during agent sessions. There is no background watcher. The host re
 | `features/<id>/` | Working notes, task scenarios, prototype or reference files and artifacts. |
 | `reviews/`, `decisions/` | Evidence, review identity and explicit owner decisions bound to the reviewed material. |
 | `knowledge/`, `retired/` | Reusable candidates and withdrawal markers. Only accepted, current lessons are eligible for recall. |
+| `cache/`, `config.toml` | Local scan history, offline reports and optional [validated defaults](runtime.md). |
+| `dispatch/`, `review-plan.json` | [Independent assignments](reviews.md) and returned evidence. |
+| `learning/` | [Frozen observation batches and comparison results](learning-engine.md). |
 | `BOARD.md` | Optional on-demand snapshot. Ask for board in chat for a read-only overview. |
 
 Scope is product-local. Decide what belongs in your host repository under its data policy. Artifacts may contain work details. Avoid checking private captures, credentials, personal data or build output into Git. If an approved review file is missing elsewhere, its dependent state should show as unverified. When using worktrees, keep one writer per feature and reconcile shared-document changes intentionally.

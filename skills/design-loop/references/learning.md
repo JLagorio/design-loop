@@ -12,7 +12,7 @@ Validate the actual scope and counterexample even for returned records. A path d
 
 After a correction, repeated workaround, confusing trial, missed regression or unexpectedly effective procedure, ask what would have prevented the problem. Capture only an actionable difference. Record the before state, change, outcome, cost, evidence, affected task, limits and next observation. A user's preference establishes preference for that context. A passing test establishes the tested behavior. Neither establishes a universal rule.
 
-Search for duplicates. Prefer a revised version of a relevant existing procedure over a second conflicting note. In persistent mode, create a **candidate** under `.design-loop/knowledge/<id>.json` using a fresh ID. One-off details belong with the task. Never copy a transcript. Example candidate:
+Search for duplicates. Prefer a revised version of a relevant existing procedure over a second conflicting note. In persistent mode use the [installed learning engine](runtime.md#learn-in-this-product) for independently tested corrections. If the engine is unavailable, preserve the same review and comparison requirements and create a **candidate** under `.design-loop/knowledge/<id>.json` using a fresh ID. One-off details belong with the task. Never copy a transcript. Example candidate:
 
 ```json
 {
