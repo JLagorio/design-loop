@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repair desk · Fieldwork Camera Service</title>
+<style>
+  :root {
+    --paper:#fff; --ink:#172d2a; --muted:#566863; --line:#dce3df;
+    --pine:#14614f; --tint:#eef7f2; --bar:#123c34; --accent:#caefa4;
+    --mono:ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    font:15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    color:var(--ink); background:#f2f4f1;
+  }
+  * {box-sizing:border-box}
+  body,h1,h2,h3,p,fieldset {margin:0}
+  button,input {font:inherit; color:inherit}
+  button {cursor:pointer; background:none; border:0; padding:0}
+  button:disabled {cursor:default}
+  :focus-visible {outline:3px solid #3583cb; outline-offset:2px}
+  svg {display:block; width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
+  small,.small {font-size:13px; color:var(--muted)}
+  strong,h1,h2,h3 {font-weight:600}
+  h1,h2,h3 {line-height:1.18; letter-spacing:-.035em}
+  h1 {font-size:23px}
+  h2 {font-size:clamp(25px,2.45vw,32px)}
+  h3 {font-size:20px}
+  .row {display:flex; align-items:center; gap:9px}
+  .between {justify-content:space-between}
+  .sr {position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap}
+  .btn {display:inline-flex; align-items:center; justify-content:center; gap:10px; font-size:14px; font-weight:600; padding:11px 18px; border:1px solid #cbd5d0; border-radius:8px; min-height:44px; white-space:nowrap; background:white}
+  .btn:hover {background:#f3f6f4}
+  .primary {color:#fff; background:var(--pine); border-color:var(--pine)}
+  .primary:hover {background:#0c4b3c}
+  .primary:disabled {background:#e3e9e6; border-color:#e3e9e6; color:#5a6b65}
+  .link {color:var(--pine); text-decoration:underline; text-underline-offset:3px; font-weight:600}
+  .mono {font:13px/1.35 var(--mono); letter-spacing:.025em}
+  .shell {width:min(1240px, 94%); margin-inline:auto}
+  header {background:var(--bar); color:#fcfffd}
+  header .shell {height:66px}
+  .brand {font-size:22px; font-weight:650; letter-spacing:-.045em}
+  .brand svg {width:30px; height:30px; color:var(--accent); stroke-width:1.6}
+  .desk {font-size:14px; letter-spacing:0; font-weight:450; border-left:1px solid #568074; margin-left:10px; padding-left:19px}
+  .reset {font-size:13px; color:#d9e7e2; gap:7px; padding:9px}
+  .reset:hover {color:var(--accent)}
+  .reset svg {width:16px}
+  .identity {font-size:14px; border-left:1px solid #568074; margin-left:3px; padding-left:20px}
+  .avatar {display:grid; place-items:center; width:36px; height:36px; flex:none; font-size:13px; font-weight:600; border-radius:50%; background:#deebf8; color:#2d5480}
+  .identity .avatar {background:#d3e8dc; color:var(--bar); width:32px; height:32px; font-size:12px}
+  main {display:grid; grid-template-columns:minmax(325px, 33%) minmax(0,1fr); gap:22px; padding-block:26px; align-items:start}
+  .panel {background:var(--paper); border:1px solid var(--line); border-radius:15px; box-shadow:0 2px 5px #192b2410; overflow:hidden}
+  #queue {display:flex; flex-direction:column; max-height:max(570px,calc(100dvh - 118px))}
+  .filters {padding:22px 20px 0; border-bottom:1px solid var(--line)}
+  .count {border-radius:6px; background:#edf1ee; padding:2px 8px; font-size:13px; font-weight:600; font-variant-numeric:tabular-nums}
+  .sort {gap:4px; color:var(--muted); font-size:13px; padding:7px 0}
+  .sort:hover {color:var(--pine); text-decoration:underline}
+  .search {margin-top:14px; padding:0 12px; height:41px; background:#fafbf9; border:1px solid #d5ddd8; border-radius:8px; color:var(--muted)}
+  .search:focus-within {outline:2px solid var(--pine); outline-offset:1px}
+  .search input {background:none; outline:none; border:0; flex:1; min-width:0; font-size:14px; padding:0; color:var(--ink)}
+  .search input::placeholder {color:#62726c}
+  kbd {font:12px var(--mono); border:1px solid #d5ddd8; padding:1px 5px; border-radius:4px; background:white}
+  .tabs {display:flex; gap:20px; margin-top:8px}
+  .tabs button {font-size:13px; font-weight:550; color:var(--muted); padding:11px 0 12px; border-bottom:3px solid transparent; white-space:nowrap}
+  .tabs button:hover {color:var(--pine)}
+  .tabs button[aria-pressed=true] {color:var(--pine); border-color:var(--pine)}
+  #jobs {overflow-y:auto; scrollbar-width:thin; scrollbar-color:#b8c8c1 transparent}
+  .job {display:block; width:100%; text-align:left; padding:16px 21px; border-bottom:1px solid var(--line); position:relative}
+  .job:last-of-type {border-bottom:0}
+  .job:hover {background:#f7f9f7}
+  .job:focus-visible {outline-offset:-4px}
+  .job[aria-current=true] {background:#e9f4ee; box-shadow:inset 4px 0 var(--pine)}
+  .job .mono {color:var(--muted); font-size:12px}
+  .job strong {display:block; font-size:16px; letter-spacing:-.02em; margin-block:5px 3px}
+  .job small {font-size:13px}
+  .state {display:inline-flex; gap:5px; align-items:center; font-size:12px; line-height:1.4; color:#52625d; font-weight:500}
+  .state::before {content:""; width:6px; height:6px; border-radius:50%; background:#8d9c96}
+  .done {color:var(--pine)}
+  .done::before {background:#278067}
+  .rush {display:inline-flex; align-items:center; gap:4px; background:#fbe8db; color:#9a431b; font-size:12px; font-weight:600; padding:1px 7px; border-radius:5px}
+  .rush svg {width:12px; height:14px; stroke-width:2.4}
+  .empty {text-align:center; padding:65px 18px}
+  .empty p {margin:8px 0 14px}
+  #detail {--inset:clamp(22px,2.55vw,34px)}
+  .back {display:none}
+  .summary {padding:23px var(--inset) 26px; border-bottom:1px solid var(--line)}
+  .summary .state {border-radius:6px; background:#f0f3f1; padding:4px 9px}
+  .summary .done {background:var(--tint)}
+  .due {font-size:13px; gap:6px; color:var(--muted); font-weight:500}
+  .due svg,.meta svg {width:16px; height:16px}
+  .gear {display:grid; grid-template-columns:clamp(133px,15vw,191px) 1fr; gap:clamp(18px,2vw,26px); align-items:center; margin-top:21px}
+  .drawing {align-self:stretch; display:grid; place-items:center; background-color:#eef3ed; background-image:radial-gradient(#9cb2a857 .85px,transparent .95px); background-size:12px 12px; background-position:center; color:#244d42; border-radius:10px; min-height:137px}
+  .drawing svg {width:100%; max-width:200px; height:auto; stroke-width:2}
+  .meta {margin-top:10px; flex-wrap:wrap; gap:7px 14px; font-size:13px; color:var(--muted)}
+  .meta span {gap:5px}
+  .notes {color:#384c46; line-height:1.5; margin-top:14px; font-size:15px; max-width:58ch}
+  .roster {padding:25px var(--inset) 0}
+  .roster > p {margin-top:5px; font-size:14px; color:var(--muted)}
+  fieldset {padding:0; min-width:0; border:none; margin-block:18px 22px; display:grid; gap:8px}
+  .tech {padding:13px 16px; border-radius:9px; border:1px solid #d6dfda; display:grid; grid-template-columns:auto auto 1fr auto; align-items:center; gap:13px; cursor:pointer}
+  .tech:hover {border-color:#6c9586}
+  .tech:has(:checked) {border-color:var(--pine); box-shadow:inset 0 0 0 1px var(--pine); background:var(--tint)}
+  .tech:has(:focus-visible) {outline:3px solid #3583cb; outline-offset:1px}
+  .tech input {width:17px; height:17px; margin:0; accent-color:var(--pine); cursor:pointer}
+  .tech:has(:disabled),.tech input:disabled {background:#f8f9f8; border-color:#e5e9e6; color:#50625b; cursor:not-allowed}
+  .tech:has(:disabled) .avatar {background:#e6ebe8; color:#53645c}
+  .tech strong,.tech small {display:block}
+  .tech strong {letter-spacing:-.012em}
+  .capacity {text-align:right; font-size:14px; font-weight:550; color:var(--pine)}
+  .blocked {font-size:13px; color:var(--muted); font-weight:450}
+  .actions {border-top:1px solid var(--line); padding:18px var(--inset); gap:15px}
+  .actions p {font-size:14px; color:var(--muted)}
+  .notice {background:#fff3dc; color:#73531d; padding:13px 16px; margin-top:16px; border-radius:8px; font-size:14px}
+  .success {background:var(--tint); border:1px solid #cce2d6; margin:var(--inset); padding:24px; border-radius:12px; color:var(--pine); display:flex; gap:15px; align-items:flex-start}
+  .success svg {width:24px; height:24px}
+  .success p {margin-block:8px 16px; color:#345348}
+  .success p:last-child {margin-bottom:0}
+  .outside {color:var(--muted); margin:0 var(--inset) 20px; font-size:14px}
+  dialog {border:none; padding:27px; width:min(430px,92%); color:var(--ink); border-radius:15px; box-shadow:0 16px 50px #101e1c26}
+  dialog::backdrop {background:#0a211d69}
+  dialog h2 {font-size:24px}
+  dialog p {margin:14px 0 26px; color:#374f47}
+  dialog .row {justify-content:flex-end; flex-wrap:wrap}
+  @media (min-width:921px) and (max-height:810px) {
+    header .shell {height:58px}
+    main {padding-block:18px}
+    #queue {max-height:max(560px,calc(100dvh - 94px))}
+    .summary {padding-block:16px 18px}
+    .gear {margin-top:14px}
+    .roster {padding-top:18px}
+    .tech {padding-block:9px}
+    fieldset {margin-block:13px 16px; gap:7px}
+    .actions {padding-block:13px}
+  }
+  @media (max-width:1050px) {
+    .shell {width:96%}
+    main {gap:15px}
+    .gear {grid-template-columns:109px 1fr; gap:15px}
+    .tech {gap:10px; padding-inline:11px}
+    .meta {gap:5px 11px}
+    .actions p {font-size:13px}
+    .tabs {gap:15px}
+    .filters {padding-inline:16px}
+    .job {padding-inline:17px}
+  }
+  @media (max-width:850px) {
+    .shell {width:min(620px,94%)}
+    header .shell {height:58px}
+    .identity,.desk,kbd {display:none}
+    .brand {font-size:20px}
+    .brand svg {width:26px; height:26px}
+    main {display:block; padding-block:13px}
+    #queue {max-height:none}
+    #detail {display:none; --inset:18px}
+    .show-repair #queue {display:none}
+    .show-repair #detail {display:block}
+    .back {display:flex; color:var(--pine); font-weight:600; font-size:14px; padding:14px var(--inset); border-bottom:1px solid var(--line); width:100%}
+    .filters {padding-top:16px}
+    .search input {font-size:16px}
+    .job {padding-block:13px}
+    .job strong {margin-block:3px}
+    .summary {padding-block:15px 18px}
+    .gear {margin-top:13px}
+    .roster {padding-top:20px}
+    .tech {padding-block:11px}
+    fieldset {margin-block:14px 17px}
+    .actions {padding-block:14px}
+  }
+  @media (max-width:540px) {
+    .gear {grid-template-columns:1fr}
+    .drawing {display:none}
+    .details-line {align-items:start; gap:8px; flex-direction:column}
+    .due {font-size:13px}
+    .notes,.meta {margin-top:8px}
+    .tech {grid-template-columns:auto minmax(0,1fr) minmax(65px,32%); row-gap:2px}
+    .tech .avatar {display:none}
+    .tech small {font-size:12px}
+    .capacity {font-size:13px; overflow-wrap:anywhere}
+    .actions {flex-direction:column; align-items:stretch; gap:10px}
+    .actions p {text-align:center}
+    .success {padding:16px; gap:9px}
+    .success h3 {font-size:18px}
+    .success p {font-size:14px}
+    .success svg {width:20px; height:20px}
+    .btn {padding-inline:13px}
+    dialog {padding:20px}
+    .tabs {justify-content:space-between; gap:4px}
+  }
+  @media (forced-colors:active) {
+    .job[aria-current=true],.tech:has(:checked) {border:2px solid Highlight}
+    .tabs button[aria-pressed=true] {border-color:Highlight}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="shell row between">
+    <div class="brand row">
+      <svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14"/><path d="M16 2 8 16m20-7H12m16 14L20 9m-4 21 8-14M4 23h16M4 9l8 14"/></svg>
+      Fieldwork <span class="desk">Repair desk</span>
+    </div>
+    <div class="row">
+      <button id="reset" class="row reset"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>Reset demo</button>
+      <span class="row identity"><span aria-hidden="true" class="avatar">JN</span>Jamie North</span>
+    </div>
+  </div>
+</header>
+<main id="workspace" class="shell">
+  <section id="queue" class="panel" aria-labelledby="queue-title">
+    <div class="filters">
+      <div class="row between">
+        <div class="row"><h1 id="queue-title">Repair queue</h1><span class="count" id="total">7</span></div>
+        <button id="sort" class="sort row" aria-label="Sort by newest first"></button>
+      </div>
+      <label class="search row">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
+        <input type="search" id="search" placeholder="Search repairs or customers" aria-label="Search repairs or customers" aria-keyshortcuts="/">
+        <kbd aria-hidden="true">/</kbd>
+      </label>
+      <div class="tabs" aria-label="Filter by assignment" role="group">
+        <button data-filter="all" aria-pressed="true">All</button>
+        <button data-filter="unassigned" aria-pressed="false">Unassigned</button>
+        <button data-filter="assigned" aria-pressed="false">Assigned</button>
+      </div>
+    </div>
+    <div id="jobs"></div>
+  </section>
+  <section id="detail" class="panel" aria-label="Selected repair"></section>
+</main>
+<dialog id="confirm" aria-labelledby="prompt" aria-describedby="question">
+  <h2 id="prompt"></h2>
+  <p id="question"></p>
+  <div class="row">
+    <button id="cancel" class="btn" autofocus>Cancel</button>
+    <button id="commit" class="btn primary"></button>
+  </div>
+</dialog>
+<div class="sr" id="announcement" role="status"></div>
+<script>
+'use strict';
+// All names, service notes and times are fictional. Capacity is minutes left this shift.
+const techs = [
+  {id:'MC', name:'Maya Chen', skills:['Bodies','Optics'], free:240},
+  {id:'SP', name:'Sam Patel', skills:['Bodies','Lighting'], free:90},
+  {id:'TK', name:'Theo Kim', skills:['Optics'], free:120},
+  {id:'LV', name:'Luis Vega', skills:['Bodies'], free:0}
+];
+const repairs = [
+  {id:'R-1042', gear:'Nikon Z6 II', customer:'Renee Carter', type:'Bodies', minutes:90, due:'Today, 3:30 PM', rush:true,
+    note:'Shutter sticks after a burst of shots. Check the shutter assembly before the customer’s weekend shoot.'},
+  {id:'R-1045', gear:'Canon RF 24–70mm', customer:'Owen Brooks', type:'Optics', minutes:60, due:'Today, 4:00 PM',
+    note:'The focus ring feels gritty near infinity. Check for debris and test focus across the zoom range.'},
+  {id:'R-1046', gear:'Profoto B10X', customer:'Studio Arbor', type:'Lighting', minutes:150, due:'Today, 5:00 PM',
+    note:'The flash stops responding when the modeling lamp is on. Reproduce the issue and check the power module.'},
+  {id:'R-1041', gear:'Fujifilm X-T5', customer:'Elena West', type:'Bodies', minutes:45, due:'Today, 5:30 PM', existing:'LV',
+    note:'The viewfinder sensor stays active after the camera moves away from the eye. Check sensor alignment.'},
+  {id:'R-1047', gear:'Sony FE 85mm', customer:'Jon Park', type:'Optics', minutes:120, due:'Tomorrow, 9:30 AM',
+    note:'Intermittent autofocus during portrait sessions. Check electrical contacts and confirm repeatability.'},
+  {id:'R-1044', gear:'Nikon D850', customer:'Hana Lee', type:'Bodies', minutes:60, due:'Tomorrow, 11:00 AM',
+    note:'Rear command dial occasionally skips a step. Inspect the encoder and retest manual exposure.'},
+  {id:'R-1043', gear:'Godox AD200', customer:'Morgan Moss', type:'Lighting', minutes:60, due:'Tomorrow, 2:00 PM', existing:'SP',
+    note:'The battery latch is difficult to release. Check the spring and verify the pack seats securely.'}
+];
+const icons = {
+  sort:'<path d="M7 3v18m-4-4 4 4 4-4m6 4V3m-4 4 4-4 4 4"/>',
+  rush:'<path d="m13 2-9 12h7v8l9-12h-7z"/>',
+  back:'<path d="M21 12H3m7-7-7 7 7 7"/>',
+  next:'<path d="M3 12h18m-7-7 7 7-7 7"/>',
+  time:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  person:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/>',
+  label:'<path d="M4 4h8l10 10-8 8L4 12Z"/><circle cx="8" cy="8" r="1"/>',
+  check:'<circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/>'
+};
+const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24">'+icons[name]+'</svg>';
+// Original line drawings keep the local example independent of external assets.
+const drawings = {
+  Bodies:`
+    <path fill="#e1eae2" d="M25 47h36l10-15h35l9 15h36q9 0 9 8v50q0 9-9 9H25q-8 0-8-9V55q0-8 8-8Z"/>
+    <path d="M27 47v-6h23v6m73 0v-8h18v8M76 32v-5h25v5M17 62h143M72 45l5-7h24l5 7Z"/>
+    <path d="M17 58h-5v9h5m143-9h5v9h-5" fill="#ecf2ec"/>
+    <rect x="17" y="53" width="34" height="61" rx="7" fill="#b6cec0"/>
+    <path d="M24 70h20m-20 6h20m-20 6h20m-20 6h20m-20 6h20m-20 6h20" stroke-width="1"/>
+    <circle cx="94" cy="81" r="38" fill="#d6e4d9"/><circle cx="94" cy="81" r="33" fill="#f6faf5"/>
+    <circle cx="94" cy="81" r="27" stroke-dasharray="1 3"/><circle cx="94" cy="81" r="22" fill="#9bbdac"/>
+    <circle cx="94" cy="81" r="14" fill="#345b51"/><circle cx="88" cy="75" r="4" fill="#e4f1df" stroke="none"/>
+    <path d="M102 96q6-2 8-10" stroke="#eef7ef"/><circle cx="140" cy="74" r="3" fill="#de8d56"/>
+    <path d="M22 119h40m70 0h22m-13-14h11"/>
+  `,
+  Optics:`
+    <rect x="59" y="24" width="62" height="93" rx="5" fill="#c7dbcf"/>
+    <path d="M52 25h76v44l-7 8H59l-7-8z" fill="#dce8dc"/><path d="M52 32h76v27H52Z" fill="#b3ccbc"/>
+    <path d="M57 35v21m5-21v21m5-21v21m5-21v21m5-21v21m5-21v21m5-21v21m5-21v21m5-21v21m5-21v21m5-21v21m5-21v21m5-21v21m5-21v21" stroke-width="1.2"/>
+    <path d="M52 66h76M59 88h62m-62 18h62m-62 6h62M65 22v-4h50v4M66 92h48m-48 5h48m-48 5h48"/>
+    <rect x="79" y="72" width="22" height="10" rx="2" fill="#fff"/>
+    <circle cx="68" cy="82" r="2" fill="#de8d56"/>
+  `,
+  Lighting:`
+    <rect x="37" y="39" width="107" height="56" rx="9" fill="#c7dbcf"/>
+    <path d="M36 35h14v64H36q-9 0-9-9V44q0-9 9-9Z" fill="#f7fbf4"/>
+    <path d="M50 49h94M50 85h94M56 40v54m8-54v54m8-54v54m7-53v52"/>
+    <rect x="89" y="57" width="26" height="19" rx="2" fill="#f2f6fa"/>
+    <circle cx="130" cy="67" r="7" fill="#e2965c"/><path d="M82 95v18h31V95m-37 18h43v6H76Z"/>
+  `
+};
+const drawing = type => `<div class="drawing"><svg viewBox="0 0 180 140" aria-hidden="true">
+  <path d="M12 12h6m-3-3v6m147-3h6m-3-3v6M12 128h6m-3-3v6m147-3h6m-3-3v6" stroke-width="1" opacity=".55"/>
+  ${drawings[type]}</svg></div>`;
+
+const byId = id => document.getElementById(id);
+const workspace = byId('workspace'), jobs = byId('jobs'), detail = byId('detail');
+const search = byId('search'), modal = byId('confirm');
+const narrow = matchMedia('(max-width:850px)');
+const assignments = new Map(), drafts = new Map();
+let current = repairs[0], filter = 'all', newest = false, pending;
+const techById = id => techs.find(t => t.id === id);
+const owner = job => techById(job.existing || assignments.get(job.id));
+const free = tech => tech.free - repairs.reduce((sum, job) =>
+  sum + (assignments.get(job.id) === tech.id ? job.minutes : 0), 0);
+function duration(minutes) {
+  const hours = Math.floor(minutes/60), rest = minutes%60;
+  return [hours && hours+'h', rest && rest+'m'].filter(Boolean).join(' ') || '0m';
+}
+function blockReason(job, tech) {
+  if (!tech.skills.includes(job.type)) return 'Requires '+job.type;
+  if (free(tech) === 0) return 'Fully booked';
+  if (free(tech) < job.minutes) return 'Only '+duration(free(tech))+' free';
+  return '';
+}
+function draft(job) {
+  const tech = techById(drafts.get(job.id));
+  return tech && !blockReason(job, tech) ? tech : null;
+}
+function visibleJobs() {
+  const q = search.value.toLowerCase().trim();
+  const matches = repairs.filter(job =>
+    (filter === 'all' || Boolean(owner(job)) === (filter === 'assigned')) &&
+    [job.gear,job.customer,job.id,job.type,owner(job)?.name].join(' ').toLowerCase().includes(q)
+  );
+  return newest ? matches.sort((a,b) => b.id.localeCompare(a.id)) : matches;
+}
+const stateLabel = job => owner(job)
+  ? `<span class="state done">${owner(job).name}</span>`
+  : '<span class="state">Unassigned</span>';
+const rushLabel = job => job.rush ? `<span class="rush">${icon('rush')}Rush</span>` : '';
+const announce = text => { byId('announcement').textContent = text; };
+
+function renderQueue() {
+  const matches = visibleJobs();
+  const assigned = repairs.filter(owner).length;
+  const counts = {all:repairs.length, unassigned:repairs.length-assigned, assigned};
+  byId('total').textContent = matches.length;
+  byId('sort').innerHTML = icon('sort') + (newest ? 'Newest' : 'Due first');
+  byId('sort').ariaLabel = newest ? 'Newest first. Sort by due time' : 'Due first. Sort by newest';
+  document.querySelectorAll('[data-filter]').forEach(button => {
+    const key = button.dataset.filter;
+    button.setAttribute('aria-pressed', String(filter===key));
+    button.textContent = key[0].toUpperCase()+key.slice(1)+' '+counts[key];
+  });
+  const scroll = jobs.scrollTop;
+  jobs.innerHTML = matches.map(job => `
+    <button class="job" data-job="${job.id}" aria-current="${job===current}">
+      <span class="row between"><span class="row"><span class="mono">${job.id}</span>${rushLabel(job)}</span>${stateLabel(job)}</span>
+      <strong>${job.gear}</strong>
+      <span class="row between"><small>${job.customer}</small><small>${job.due}</small></span>
+    </button>`).join('') || `
+    <div class="empty"><strong>No matching repairs</strong><p class="small">Try a different search or filter.</p>
+      <button class="link" id="clear">Show all repairs</button></div>`;
+  jobs.scrollTop = scroll;
+}
+
+function renderActions() {
+  const selected = draft(current);
+  byId('assign').disabled = !selected;
+  byId('hint').textContent = selected
+    ? selected.name+' will have '+duration(free(selected)-current.minutes)+' left this shift.'
+    : 'Choose a technician to continue.';
+}
+function roster(job) {
+  const sorted = [...techs].sort((a,b) => Boolean(blockReason(job,a))-Boolean(blockReason(job,b)));
+  const available = sorted.filter(t => !blockReason(job,t)).length;
+  const selected = draft(job);
+  return `
+    <div class="roster">
+      <h3 id="roster-title">Choose a technician</h3>
+      <p>${available} of ${techs.length} can take this repair today.</p>
+      ${available ? '' : '<div class="notice"><strong>No matching capacity.</strong> Leave this repair in the queue and review it when the schedule changes.</div>'}
+      <fieldset aria-labelledby="roster-title">${sorted.map(tech => {
+        const reason = blockReason(job,tech);
+        return `<label class="tech">
+          <input type="radio" name="technician" value="${tech.id}" ${reason ? 'disabled' : ''} ${selected === tech ? 'checked' : ''}>
+          <span class="avatar" aria-hidden="true">${tech.id}</span>
+          <span><strong>${tech.name}</strong><small>${tech.skills.join(' · ')}</small></span>
+          <span class="capacity ${reason ? 'blocked' : ''}">${reason || duration(free(tech))+' free'}</span>
+        </label>`;
+      }).join('')}</fieldset>
+    </div>
+    <div class="actions row between">
+      <p id="hint" aria-live="polite"></p>
+      <button class="btn primary" disabled id="assign">Assign repair ${icon('next')}</button>
+    </div>`;
+}
+function result(job) {
+  const tech = owner(job);
+  return `<div class="success">${icon('check')}<div>
+    <h3 id="success-title" tabindex="-1">Assigned to ${tech.name}</h3>
+    <p>${duration(job.minutes)} reserved. ${duration(free(tech))} left this shift.</p>
+    ${job.existing ? '<p class="small">Assigned before this demo session.</p>' : '<button class="btn" id="undo">Undo assignment</button>'}
+  </div></div>`;
+}
+function renderDetail() {
+  const job = current;
+  if (!job) {
+    detail.innerHTML = '<div class="empty"><h3>No repair selected</h3><p class="small">Choose a repair in the queue to see its details.</p></div>';
+    return;
+  }
+  detail.innerHTML = `
+    <button id="back" class="back row">${icon('back')}Back to queue</button>
+    <div class="summary">
+      <div class="row between details-line">
+        <div class="row"><span class="mono">${job.id}</span>
+          ${owner(job) ? '<span class="state done">Assigned</span>' : stateLabel(job)}${rushLabel(job)}
+        </div>
+        <span class="due row">${icon('time')}Due ${job.due[0].toLowerCase()+job.due.slice(1)}</span>
+      </div>
+      <div class="gear">
+        ${drawing(job.type)}
+        <div><h2 tabindex="-1" id="gear-name">${job.gear}</h2>
+          <div class="row meta">
+            <span class="row">${icon('person')}${job.customer}</span>
+            <span class="row">${icon('label')}${job.type}</span>
+            <span class="row">${icon('time')}${duration(job.minutes)} estimate</span>
+          </div>
+          <p class="notes">${job.note}</p>
+        </div>
+      </div>
+    </div>
+    ${owner(job) ? result(job) : roster(job)}
+    ${visibleJobs().includes(job) ? '' : '<p class="outside">This repair is now outside your queue filter.</p>'}`;
+  if (!owner(job)) {
+    renderActions();
+    if (!techs.some(t => !blockReason(job,t))) byId('hint').textContent = 'Waiting for technician capacity.';
+  }
+}
+function updateFilter() {
+  workspace.classList.remove('show-repair');
+  const matches = visibleJobs();
+  if (!matches.includes(current)) current = matches[0];
+  renderQueue();
+  renderDetail();
+  jobs.scrollTop = 0;
+  announce(matches.length+' repairs in this view.');
+}
+function focusQueue() {
+  workspace.classList.remove('show-repair');
+  (jobs.querySelector('[aria-current="true"]') || search).focus();
+}
+function selectJob(button) {
+  current = repairs.find(j => j.id === button.dataset.job);
+  jobs.querySelectorAll('[data-job]').forEach(el => el.setAttribute('aria-current',String(el===button)));
+  renderDetail();
+  if (narrow.matches) {
+    workspace.classList.add('show-repair');
+    byId('back').focus();
+    window.scrollTo(0,0);
+  } else {
+    announce(current.gear+' selected. '+(owner(current) ? 'Assigned to '+owner(current).name : 'Select a technician.'));
+  }
+}
+function confirmAction(action) {
+  const reset = action === 'reset';
+  const tech = reset ? null : draft(current);
+  if (!reset && (!tech || owner(current))) return;
+  pending = {action, job:current, tech};
+  byId('prompt').textContent = reset ? 'Reset this demo?' : 'Assign to '+tech.name+'?';
+  byId('question').textContent = reset
+    ? 'This clears your assignments and restores the original repair queue.'
+    : current.id+' · '+current.gear+' for '+current.customer+'. This reserves '+duration(current.minutes)+' and leaves '+duration(free(tech)-current.minutes)+' free this shift.';
+  byId('commit').textContent = reset ? 'Reset demo' : 'Confirm assignment';
+  modal.showModal();
+}
+function commit() {
+  const {action,job,tech} = pending;
+  modal.close();
+  if (action === 'reset') {
+    assignments.clear();
+    drafts.clear();
+    search.value = '';
+    newest = false;
+    filter = 'all';
+    current = repairs[0];
+    updateFilter();
+    focusQueue();
+    announce('Demo reset.');
+    return;
+  }
+  if (job !== current || owner(job) || blockReason(job,tech)) {
+    renderDetail();
+    announce('Assignment unavailable. Review the repair and capacity.');
+    return;
+  }
+  assignments.set(job.id,tech.id);
+  renderQueue();
+  renderDetail();
+  byId('undo').focus();
+  announce(job.id+' assigned to '+tech.name+'.');
+}
+jobs.addEventListener('click', event => {
+  const button = event.target.closest('[data-job]');
+  if (button) selectJob(button);
+  if (event.target.id === 'clear') {
+    search.value = '';
+    filter = 'all';
+    updateFilter();
+    search.focus();
+  }
+});
+jobs.addEventListener('keydown', event => {
+  const direction = {ArrowUp:'previousElementSibling',ArrowDown:'nextElementSibling'}[event.key];
+  if (direction && event.target.matches('.job')) {
+    event.preventDefault();
+    const next = event.target[direction];
+    if (next) next.focus();
+  }
+});
+search.addEventListener('input', updateFilter);
+document.querySelectorAll('[data-filter]').forEach(button => button.addEventListener('click', () => {
+  filter = button.dataset.filter;
+  updateFilter();
+}));
+byId('sort').onclick = () => {
+  newest = !newest;
+  renderQueue();
+  jobs.scrollTop = 0;
+  announce(newest ? 'Newest first.' : 'Due first.');
+};
+detail.addEventListener('change', event => {
+  if (event.target.name === 'technician') {
+    drafts.set(current.id,event.target.value);
+    renderActions();
+  }
+});
+detail.addEventListener('click', event => {
+  const action = event.target.closest('button')?.id;
+  if (action === 'back') focusQueue();
+  if (action === 'assign') confirmAction('assign');
+  if (action === 'undo') {
+    assignments.delete(current.id);
+    renderQueue();
+    renderDetail();
+    detail.querySelector(':checked')?.focus();
+    announce('Assignment undone. '+current.id+' is unassigned.');
+  }
+});
+byId('cancel').onclick = () => modal.close();
+byId('commit').onclick = commit;
+byId('reset').onclick = () => confirmAction('reset');
+document.addEventListener('keydown', event => {
+  if (event.key === '/' && !modal.open && event.target !== search && !event.metaKey && !event.altKey && !event.ctrlKey) {
+    event.preventDefault();
+    workspace.classList.remove('show-repair');
+    search.focus();
+    search.select();
+  }
+});
+renderQueue();
+renderDetail();
+</script>
+</body>
+</html>
