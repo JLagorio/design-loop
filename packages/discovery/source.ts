@@ -220,7 +220,14 @@ class BatchSources extends Map<string,string> {
   override set(_file:string,_text:string):this { throw Error('Read-only source index') }
   override clear():void { throw Error('Read-only source index') }
   override delete(_file:string):boolean { throw Error('Read-only source index') }
+  digest(file:string) { return this.#entries.get(file)?.hash }
   get resident() { return {batch:this.#batch,files:this.#active.size} }
+}
+
+// Reuse the original byte hash, including any encoding mark. A plain map
+// lacks verified metadata and is ineligible for persistent parse reuse.
+export function fileDigest(files:Map<string,string>,file:string) {
+  return files instanceof BatchSources ? files.digest(file) : undefined
 }
 
 export function residentBatch(files:Map<string,string>) {

@@ -1,9 +1,10 @@
 import { allowsFileRoutes, extensions, resolver, type Resolution } from './resolution.js'
 export { resolveFile } from './resolution.js'
 import { posix } from 'node:path'
-import { parse as parseCss } from 'postcss'
-import { isHtmlShell, scan } from './source.js'
-import { inspectScript, type Dependency, type RouteOrigin, type Selection } from './syntax.js'
+import { extract } from './facts.js'
+import type { DiscoveryIndex } from '../store/index-cache.js'
+import { fileDigest, scan } from './source.js'
+import { type Dependency, type RouteOrigin, type Selection } from './syntax.js'
 
 interface GraphNode {
   id:string, kind:string, label:string, file:string, line:number
@@ -45,7 +46,7 @@ interface Symbols {
   renders: Set<string>
 }
 
-export function analyze(root: string, opts: {maxFiles?: number, maxBytes?: number} = {}, prepared = scan(root, opts)): Graph {
+export function analyze(root: string, opts: {maxFiles?: number, maxBytes?: number} = {}, prepared = scan(root, opts), index?:DiscoveryIndex): Graph {
   const {files, limits: skipped, sourceDigest} = prepared
   const limits = new Set(skipped)
   const nodes = new Map<string, GraphNode>()
@@ -105,48 +106,31 @@ export function analyze(root: string, opts: {maxFiles?: number, maxBytes?: numbe
   }
 
   for (const [file, source] of files) {
-    if (isHtmlShell(file, source)) continue
-    if (/\.s?css$/i.test(file)) {
-      try {
-        const sheet = parseCss(source, {from:undefined, map:false})
-        sheet.walkAtRules(/^import$/i, rule => {
-          const quoted = /^(?:url\(\s*)?(['"])([^'"]+)\1/i.exec(rule.params)
-          const path = quoted?.[2] ?? /^url\(\s*([^\s'")]+)\s*\)/i.exec(rule.params)?.[1]
-          if (!path) { limits.add('Unsupported CSS import syntax'); return }
-          if (/^(?:[a-z][\w+.-]*:|\/\/|#)/i.test(path)) return
-          const source = /^url\(/i.test(rule.params) ? (path.startsWith('/')?path:'./'+path) : styleImport(file,path)
-          depend(file, {source, line:rule.source?.start?.line ?? 1, bindings:[]})
-        })
-        const uses = new Set<string>()
-        tokenUses.set(file, uses)
-        sheet.walkDecls(decl => {
-          if (decl.prop.startsWith('--')) {
-            const label = detached(decl.prop)
-            const id = declare(file, 'token', label, decl.source?.start?.line ?? 1)
-            if (id) {
-              if (!tokens.has(label)) tokens.set(label, new Set())
-              tokens.get(label)!.add(id)
-            }
-          }
-          // Quoted content and URL payloads may contain literal "var(...)" text.
-          if (/["']|url\(/i.test(decl.value)) return
-          for (const match of decl.value.matchAll(/\bvar\(\s*(--[\w-]{1,96})\s*[,)]/g)) {
-            uses.add(detached(match[1]))
-          }
-        })
-      } catch {
-        warn(file, 1, 'unsupported-css', 'Unable to parse stylesheet')
+    const facts=index ? index.inspect(file,source,fileDigest(files,file)) : extract(file,source)
+    if (facts.type==='shell') continue
+    if (facts.type==='style') {
+      if (facts.unsupported) limits.add('Unsupported CSS import syntax')
+      for (const {path,line,url} of facts.imports) {
+        const source = url ? (path.startsWith('/')?path:'./'+path) : styleImport(file,path)
+        depend(file,{source,line,bindings:[]})
+      }
+      tokenUses.set(file,new Set(facts.uses.map(detached)))
+      for (const {name,line} of facts.tokens) {
+        const label = detached(name)
+        const id = declare(file,'token',label,line)
+        if (id) {
+          if (!tokens.has(label)) tokens.set(label,new Set())
+          tokens.get(label)!.add(id)
+        }
       }
       continue
     }
-    if (!/\.[mc]?[jt]sx?$/i.test(file)) {
+    if (facts.type==='markup') {
       limits.add('HTML, Vue and Svelte are indexed at file level only')
       continue
     }
-    let facts
-    try { facts = inspectScript(file, source) }
-    catch {
-      warn(file, 1, 'unsupported-script', 'Unable to parse script')
+    if (facts.type==='unsupported-css' || facts.type==='unsupported-script') {
+      warn(file,1,facts.type,facts.type==='unsupported-css' ? 'Unable to parse stylesheet' : 'Unable to parse script')
       continue
     }
     if (facts.dynamic) limits.add('Computed dependencies not resolved')

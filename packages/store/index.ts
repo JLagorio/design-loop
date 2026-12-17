@@ -102,6 +102,14 @@ async function connect(root: string, create: boolean) {
   }
 }
 
+// The discovery index shares the existing path, ownership and schema checks.
+// Open read-only, including when the only database is a legacy snapshot.
+export async function readIndexStore<T>(root:string,read:(db:DatabaseSync)=>T) {
+  const db=await connect(root,false)
+  try { return db ? read(db) : undefined }
+  finally { db?.close() }
+}
+
 export async function save(root: string, data: Snapshot) {
   const db = (await connect(root,true))!
   const recorded = new Date().toISOString()

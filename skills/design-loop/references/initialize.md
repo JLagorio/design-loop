@@ -34,6 +34,8 @@ Identify material omissions, especially app UI and shared packages. Report **Par
 
 ## 2. Work through every production area
 
+On repeat init, read `node "$SKILL/scripts/engine.mjs" changes --root "$PRODUCT" --json`. Start with edited sources, relinked consumers and potentially affected tests. Distinguish the last transition from the current invocation. Keep the other areas in scope. Use `survey --next 5` for small batches after the first saved baseline.
+
 Use `productionAreas` and each entry’s `page` from the coverage ledger, or `areas` from read-only output, as the work queue. Track the exact area IDs, including infrastructure, quiet areas, areas with no findings and areas outside the review sample. Check that the queue accounts for all detected production areas. Log additional suspected gaps separately. The first few leads, representative files and review packets are starting points.
 
 Group related areas into batches small enough to inspect directly. Mix workflows with their shared providers and include low-signal areas early. Use separate host agents for disjoint batches when available. Any agent authoring observations is an author for those claims. Keep independent reviewers separate. Continue through the queue automatically. Do not stop after one batch, one feature or a shortlist.

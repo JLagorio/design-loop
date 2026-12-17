@@ -1,3 +1,4 @@
+import type { DiscoveryIndex } from '../store/index-cache.js'
 import { scan } from '../discovery/source.js'
 import { analyze, impact } from '../discovery/index.js'
 import { auditDesign } from '../design/index.js'
@@ -5,10 +6,10 @@ import { Records } from '../../skills/design-loop/scripts/records.mjs'
 import { policy } from './config.js'
 import pkg from '../../package.json' with { type: 'json' }
 
-export function scanProduct(root: string, sources?:ReturnType<typeof scan>) {
+export function scanProduct(root: string, sources?:ReturnType<typeof scan>, index?:DiscoveryIndex) {
   const settings = policy(root)
   const prepared = sources ?? scan(root,settings)
-  const graph = analyze(root, settings,prepared)
+  const graph = analyze(root, settings,prepared,index)
   const design = auditDesign(root, settings,prepared)
   if (graph.sourceDigest !== design.sourceDigest || (!sources && scan(root,settings).sourceDigest!==prepared.sourceDigest))
     throw Error('Sources changed between passes. Repeat the scan.')

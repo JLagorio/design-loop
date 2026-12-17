@@ -1,6 +1,6 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "design-loop",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Explore, prototype and verify product workflows. Audit Storybook, preserve project decisions and reuse independently checked lessons."
 }

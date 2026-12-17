@@ -28,3 +28,7 @@ A source can be read even if the parser later fails. Check parser warnings and c
 ## Text encodings
 
 The scanner accepts valid UTF-8 and BOM-marked UTF-16 LE or BE. For a script with embedded NULs, each zero must belong to a recognized literal in a parseable module. Ambiguous binary or malformed input remains a named omission in the ledger. Drift uses original bytes even when decoded text is identical.
+
+## Repeat init
+
+[Incremental discovery](../../docs/incremental.md) uses the original byte hashes and a versioned local index to reuse file-level facts. Each run relinks across the entire current graph. Check the returned `indexing` counts separately from static coverage and host survey status.

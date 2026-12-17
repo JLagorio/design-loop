@@ -7,7 +7,9 @@ import {viewManifest} from '../store/index.js'
 import {initStatus} from './index.js'
 import {areaNotePath} from './notes.js'
 
-export type SurveyCoverage = {
+import type {Changes} from './delta.js'
+
+export type SurveyCoverage = Changes & {
   digest:string
   sourceDigest:string
   productionAreas:{id:string,page:string}[]
@@ -221,7 +223,17 @@ export function checkSurvey(root:string,coverage:SurveyCoverage,prepared?:Return
     area.path=path
     if (reason) area.reason=reason
   }
-  return report('current',[...areas.values()],digest)
+  const priority=new Set(coverage.delta?.areas ?? [])
+  const queue=[...areas.values()].sort((a,b)=>Number(priority.has(b.id))-Number(priority.has(a.id)))
+  return report('current',queue,digest)
+}
+
+export async function managedCoverage(home:string):Promise<SurveyCoverage|undefined> {
+  const expected=(await viewManifest(home))?.find(f=>f.path==='audits/coverage.json')
+  if (!expected) return
+  const bytes=read(home,'.design-loop/audits/coverage.json')
+  if (!bytes || hash(bytes)!==expected.hash) return
+  return JSON.parse(bytes.toString('utf8'))
 }
 
 export async function surveyStatus(root:string,status?:Awaited<ReturnType<typeof initStatus>>):Promise<Status> {
@@ -230,11 +242,8 @@ export async function surveyStatus(root:string,status?:Awaited<ReturnType<typeof
     const baseline=status ?? await initStatus(home)
     if (baseline.state==='missing' || baseline.state==='stale') return report(baseline.state)
     if (baseline.state!=='current' || !('digest' in baseline)) return report('damaged')
-    const expected=(await viewManifest(home))?.find(f=>f.path==='audits/coverage.json')
-    const bytes=read(home,'.design-loop/audits/coverage.json')
-    if (!bytes || !expected || hash(bytes)!==expected.hash) return report('damaged')
-    const coverage:SurveyCoverage=JSON.parse(bytes.toString('utf8'))
-    if (coverage.digest!==baseline.digest) return report('damaged')
+    const coverage=await managedCoverage(home)
+    if (!coverage || coverage.digest!==baseline.digest) return report('damaged')
     return checkSurvey(home,coverage)
   } catch {return report('damaged')}
 }

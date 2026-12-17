@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util'
 import pkg from '../../package.json' with {type:'json'}
 import { initialize, describe, initStatus, dispatchInit } from '../../packages/init/index.js'
-import { surveyStatus } from '../../packages/init/survey.js'
+import { managedCoverage, surveyStatus } from '../../packages/init/survey.js'
 import { serve } from '../mcp/index.js'
 import { dependencies, query, scanProduct, type Snapshot } from '../../packages/core/index.js'
 import { productRoot, policy } from '../../packages/core/config.js'
@@ -15,7 +15,8 @@ import { Records } from '../../skills/design-loop/scripts/records.mjs'
 const help = `Design Loop ${pkg.version}   ·   node engine.mjs COMMAND [--root DIR] [--json]
 
   init [--read-only]          Map the full application. Save notes, registries, coverage, backlog and an offline report.
-  survey                      Check product notes against current areas and source citations.
+  changes                     Inspect the last change and affected consumers and tests.
+  survey [--next N]           Check product notes against current areas and source citations.
   audit                       Run the same analysis without writing.
   init-review --author ID --engineering ID --design ID    Prepare independent review packets.
   scan [--write]              Map sources, stories and design signals. Save a local snapshot on request.
@@ -35,7 +36,7 @@ const help = `Design Loop ${pkg.version}   ·   node engine.mjs COMMAND [--root 
 Paths other than --root are relative to the selected product. No install or project build is performed.`
 
 const flags:Record<string,string[]> = {
-  init:['read-only'], audit:[], survey:[], 'init-review':['author','engineering','design'],
+  init:['read-only'], audit:[], survey:['next'], changes:[], 'init-review':['author','engineering','design'],
   scan:['write'], check:[], design:[], impact:['target'], history:[], drift:[],
   browser:['build','ids','widths','timeout-ms','axe','capture','baseline','html'],
   review:['input','write'], learn:['input','write'], blind:['input','reveal'], status:[], recall:[], mcp:[]
@@ -43,7 +44,7 @@ const flags:Record<string,string[]> = {
 const str = {type:'string'} as const
 const bool = {type:'boolean'} as const
 const options = {'read-only':bool,author:str,engineering:str,design:str,root:str,json:bool,write:bool,target:str,build:str,ids:str,widths:str,'timeout-ms':str,axe:bool,
-  capture:str,baseline:str,html:str,input:str,reveal:bool}
+  next:str,capture:str,baseline:str,html:str,input:str,reveal:bool}
 
 function parse(args:string[]) {
   const {values,positionals,tokens} = parseArgs({args,options,allowPositionals:true,tokens:true})
@@ -113,7 +114,21 @@ async function run() {
     }
     case 'design': return output(auditDesign(root,policy(root)))
     case 'impact': return output(dependencies(root,v.target ?? rest[0]))
-    case 'survey': return output(await surveyStatus(root))
+    case 'changes': {
+      const status=await initStatus(root)
+      if (status.state!=='current' || !('digest' in status)) throw Error('Run init on current sources first.')
+      const ledger=await managedCoverage(root)
+      if (!ledger?.delta || ledger.digest!==status.digest) throw Error('Current change ledger unavailable.')
+      return output({digest:status.digest,...ledger.delta})
+    }
+    case 'survey': {
+      const result=await surveyStatus(root)
+      if (v.next===undefined) return output(result)
+      const n=Number(v.next)
+      if (!Number.isSafeInteger(n) || n<1) throw Error('Choose a positive number of areas')
+      const waiting=result.areas.filter(a=>a.state!=='source-checked' && a.state!=='unresolved')
+      return output({...result,areas:waiting.slice(0,n),remaining:result.remaining.length,more:Math.max(0,waiting.length-n)})
+    }
     case 'status': {
       const baseline = await initStatus(root)
       return output({...new Records(root).status(),baseline,survey:await surveyStatus(root,baseline)})

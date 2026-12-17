@@ -3,6 +3,7 @@ import { closeSync, constants, fstatSync, lstatSync, mkdtempSync, openSync, read
 import { join } from 'node:path'
 import { history, lastBaseline, rememberBaseline, save } from '../store/index.js'
 import type { RecurrenceHistory } from './recurrence.js'
+import type { DiscoveryIndex } from '../store/index-cache.js'
 import type { Snapshot } from '../core/index.js'
 import { checkViews,prepareViews } from './views.js'
 import { Records } from '../../skills/design-loop/scripts/records.mjs'
@@ -66,7 +67,7 @@ function visible(digest:string) {
 }
 
 export async function persist(root:string, snapshot:Snapshot, digest:string, contents:Contents, views:Record<string,string>,
-  session:{dashboard:string,history:RecurrenceHistory,expected?:string}) {
+  session:{dashboard:string,history:RecurrenceHistory,expected?:string,index:DiscoveryIndex}) {
   const publication = prepareViews(root,{
     ...views,'reports/baseline.html':session.dashboard,'audits/baseline.json':contents.baseline,
     'audits/profile.json':contents.profile,'backlog/findings.json':contents.backlog
@@ -95,7 +96,10 @@ export async function persist(root:string, snapshot:Snapshot, digest:string, con
   }
   let committed = false
   try {
-    await rememberBaseline(root,digest,sum,run,publication.publish,{history:session.history,expected:session.expected})
+    await rememberBaseline(root,digest,sum,run,db=>{
+      session.index.publish(db)
+      publication.publish(db)
+    },{history:session.history,expected:session.expected})
     committed = true
   } finally { publication.finish(committed) }
   const {files,updated,preserved} = publication

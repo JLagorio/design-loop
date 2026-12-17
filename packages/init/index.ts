@@ -1,3 +1,5 @@
+import { sourceDelta } from './delta.js'
+import { loadIndex } from '../store/index-cache.js'
 import { createHash } from 'node:crypto'
 import pkg from '../../package.json' with { type:'json' }
 import { policy } from '../core/config.js'
@@ -79,7 +81,8 @@ export async function dispatchInit(root:string, author?:string, engineering?:str
 export async function initialize(root:string, readOnly = false, onBatch?:ScanOptions['onBatch']) {
   const settings = policy(root)
   const sources = scan(root,{...settings,onBatch})
-  const snapshot = scanProduct(root,sources)
+  const index = await loadIndex(root)
+  const snapshot = scanProduct(root,sources,index)
   if (snapshot.sourceDigest !== sources.sourceDigest) throw Error('Sources changed during init. Retry on a stable revision.')
   const project = profile(root,snapshot)
   const digest = fingerprint(settings,sources,project,snapshot.resolution?.digest ?? resolutionDigest(root))
@@ -146,7 +149,8 @@ export async function initialize(root:string, readOnly = false, onBatch?:ScanOpt
   const coverage = !counts.files || !(s.cssFiles+s.jsxFiles) ? 'unsupported' : limits.length ? 'partial' : 'scanned'
   const previous = await readRecurrence(root)
   const {history,report:changes} = compareFindings(data,sources.files,previous)
-  const result = {...data,workflow,changes,coverage,coverageDetail,areas,top,reviewId:review.id,readOnly}
+  const {revision,delta}=await sourceDelta(root,digest,project.digest,sources,snapshot,breadth.areaByFile,previous?.digest)
+  const result = {...data,delta,indexing:index.stats,workflow,changes,coverage,coverageDetail,areas,top,reviewId:review.id,readOnly}
   const verify = () => {
     if (current(root) !== digest) throw Error('Product changed during init. Retry on a stable revision.')
   }
@@ -167,7 +171,7 @@ export async function initialize(root:string, readOnly = false, onBatch?:ScanOpt
   const {targets:_targets,...resolution} = snapshot.resolution ?? {targets:{}}
   outputs['audits/coverage.json'] = JSON.stringify({
     version:1,engine:pkg.version,digest,sourceDigest:snapshot.sourceDigest,coverage,...coverageDetail,productionAreas:areas.map(a=>({...a,page:areaNotePath(a.id)})),limits,
-    resolution,omitted:sources.omitted,
+    resolution,revision,delta,omitted:sources.omitted,
     included:sources.included.map(item=>({...item,area:breadth.areaByFile.get(item.file),status:unparsed.has(item.file)?'unsupported-syntax':
       /\.(vue|svelte|html)$/i.test(item.file)?'limited-markup':'indexed'})),
     reviewSample:{limits:breadth.limits,files:review.files,areas:areas.filter(a=>a.reviewFiles.length).map(a=>a.id),verification:'pending'}
@@ -177,7 +181,7 @@ export async function initialize(root:string, readOnly = false, onBatch?:ScanOpt
     report:renderBaseline(data),baseline:JSON.stringify(data),
     graph:JSON.stringify({digest,nodes,edges,tokens,scales,cycles:architecture.cycles}),
     profile:JSON.stringify(project),backlog:JSON.stringify({digest,top,findings}),reviewPlan:JSON.stringify(review)
-  },outputs,{dashboard:renderBaseline({...data,changes}),history,expected:previous?.digest})
+  },outputs,{dashboard:renderBaseline({...data,changes}),history,expected:previous?.digest,index})
   return {...result,saved}
 }
 
@@ -197,6 +201,9 @@ export function describe(data:Awaited<ReturnType<typeof initialize>>) {
     'Source coverage · '+scope.scannedFiles+' of '+scope.eligibleFiles+' eligible files indexed · '+qty(scope.skippedFiles,'file')+' omitted'+
       (scope.enumerationComplete ? '' : ' · directory enumeration incomplete'),
     'Batches · '+(scope.batches?.length ?? 0)+' · '+(scope.batches?.filter(b=>b.oversized).length ?? 0)+' oversized files scanned individually',
+    'Incremental discovery · '+data.indexing.reused+' reused · '+data.indexing.parsed+' parsed · '+data.indexing.removed+' removed · '+data.indexing.invalid+' invalidated',
+    ...(data.delta.mode==='compared' ? ['Last transition · '+data.delta.edited.length+' edited · '+data.delta.added.length+
+      ' added · '+data.delta.removed+' left scope · '+data.delta.areas.length+' potentially affected areas · '+data.delta.tests.length+' related tests'] : []),
     'Findings · '+data.changes.mode+' · '+changes.new+' new · '+changes.persisting+' persisting · '+changes.noLongerObserved+' absent · '+changes.reappeared+' reappeared · '+changes.unknown+' unknown',
     'Area sample · '+(data.areas.filter(a=>a.reviewFiles.length).slice(0,12).map(a=>a.id+' ('+a.findings+')').join(', ') || 'No production areas sampled'),
     ...skipped.slice(0,6).map(a=>'Partial · '+a.area+' · '+a.scannedFiles+' of '+a.eligibleFiles+' files'),
