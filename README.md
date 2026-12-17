@@ -2,7 +2,7 @@
 
 **2.0.0 · Product discovery, design decisions and frontend audits for Codex, Claude Code, Gemini CLI and Antigravity.**
 
-Install once in your coding client. Open an application and run **Design Loop init**. The bundled engine inspects the selected checkout, generates an offline report with source locations and prepares a review plan. The agent checks the most consequential assumptions with you, compares workflows and design alternatives, and challenges its recommendation with separate reviewers. A feature deep dive is a separate request. Existing application code and owner notes stay in place.
+Install once in your coding client. Open an application and tag Design Loop with your request. For a full product survey, run **Design Loop init**. The bundled engine inspects the selected checkout, generates an offline report with source locations and prepares a review plan. The agent checks the most consequential assumptions with you, compares workflows and design alternatives, and challenges its recommendation with separate reviewers. A feature deep dive is a separate request. Existing application code and owner notes stay in place.
 
 The engine uses an existing Node runtime (22.18+ on the 22 line or 24.11+). There is no Python installer, app dependency, hosted service, or package install in the target repository.
 
@@ -20,6 +20,22 @@ Use the native plugin manager in a profile that can access this repository. Loca
 | Antigravity CLI | `agy plugin install https://github.com/JLagorio/design-loop` | Select Design Loop from the skill picker, then request initialization. See [verification scope](docs/verification.md). |
 
 Use a fresh session in the **target application**. The Codex and Gemini names are intentionally qualified. If Claude has a command collision, use `/design-loop:design-loop`. Native clients may prompt for trust. Select only an approved source.
+
+## Ask in your own words
+
+Use one tag. You can start with a question before running init. Try this in Codex.
+
+> $design-loop:design-loop Compare reviewing items in the queue with reviewing them on the detail page. I lean toward the page. Help me form a strategy and plan the work. No code yet.
+
+Expect a trace of both paths, a case where the preferred approach falls short, and a conditional plan. The assistant checks what it can, then brings you one consequential decision at a time. Reply with a constraint and it should revisit the affected assumptions. You own the choice.
+
+| Request | Expected work |
+| --- | --- |
+| “People lose their place. Help me brainstorm before a meeting.” | Check plausible causes, offer different mechanisms and show how to tell which fits. |
+| “Can we just rerun the save? Investigate and plan the fix.” | Check partial effects and recovery, identify the test that would fail and plan the change in chat. |
+| “Fix the duplicate IDs in the export and add a regression test.” | For a clear, authorized correction, reproduce, implement, test and arrange independent review. |
+
+The host interprets your request. A [local helper](skills/design-loop/scripts/guide.mjs) loads relevant procedures in order. It receives task names, never your prompt or project data. See [how we evaluated real requests](docs/tagged-work.md).
 
 ## What changes after feedback
 
