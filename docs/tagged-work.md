@@ -28,7 +28,7 @@ I inspected the following checkouts. The links pin the versions studied so futur
 
 A generic list of ideas, an unsupported claim about users, an unexamined preference, an ignored half of a comparison, a question the repo answers, a blind retry after a partial write, a plan that silently edits code or a request for the same decision twice. A printed procedure alone cannot establish that an agent followed it.
 
-## What changed in the preview
+## What changed in 2.0.1
 
 The [entry skill](../skills/design-loop/SKILL.md) asks the host to interpret the whole request, including things explicitly ruled out. It selects the relevant work, for example `compare strategy plan` or `diagnose plan`. The [guide](../skills/design-loop/scripts/guide.mjs) loads the installed text of each procedure once, in order. Discussion is the default. Explicit fix and build modes bring in persistent execution and verification instructions. The helper cannot approve a change, run the project or decide whether a model did good work.
 
@@ -62,6 +62,6 @@ The verification run passed all 373 tests, plus the standalone, paired and histo
 
 ### Try it locally
 
-Use a clean client profile and the [local installation steps](working-guide.md#install-once-per-client-profile) with the extracted preview. The preview uses the existing 2.0.0 engine and manifest. Check that the installed skill contains `scripts/guide.mjs` and that a tagged discussion loads the guide. A version number alone cannot distinguish the preview from the published copy.
+[Refresh your installed copy](working-guide.md#upgrade-an-existing-install) or use the [local installation steps](working-guide.md#install-once-per-client-profile) with the extracted release. Check for version 2.0.1. In a fresh session, ask the agent to compare two existing workflows and help you form a strategy. The installed skill should load the scoped procedures from `scripts/guide.mjs` where Node is available.
 
 Try a real comparison and then correct a constraint without restating the task. Check which evidence changed the answer and whether the assistant returned to the next requested step. If it answers generically, the most useful diagnostic is the original prompt, client and model, which procedures it actually loaded, and the specific claim or consequence it missed. Keep confidential project material local.

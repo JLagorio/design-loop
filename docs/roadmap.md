@@ -9,6 +9,7 @@
 | 0.9 | [Client qualification](clients.md), [replay](replay.md), [diagnostics](doctor.md) and [rollback](rollback.md) | Reopen a checked-out application, confirm zero unchanged rewrites, then restore the complete prior state. |
 | 1.0 | [Product investigation report](finish.md) and completion checks | Check a cited account, change a source and ensure a stale result cannot be presented as current. |
 | 2.0 | [Adaptive product partner](../skills/design-loop/references/partner.md) and independent critique | Try init, resolve a question, compare proposals, revisit a preference, then check the forecast counts on a new workflow. |
+| 2.0.1 | [One tag for brainstorming, comparison, strategy, diagnosis and planning](tagged-work.md) | Ask for a comparison and a plan without edits. Change one constraint and check which parts of the plan the assistant revisits. |
 
 The planned 1.1 through 1.9 work is bundled into 2.0. This includes discovery, interactive questioning, information architecture, human factors, a ranked backlog, offline trials, scoped preference transfer, adversarial review and longitudinal evaluation. The [held-out checks](longitudinal.md) and [historical replay](temporal.md) separate simulated choices from actual outcomes.
 

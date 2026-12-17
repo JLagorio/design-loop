@@ -1,4 +1,12 @@
-# Verification report · 2.0.0
+# Verification report · 2.0.1
+
+The installed Codex plugin registered one entry point and loaded its discussion and repair procedures from a clean profile. Local loopback tests delivered the full skill text for both init and a tagged strategy request. These checks use fixed replies. The [agent trials and blind comparisons](tagged-work.md#agent-trials) separately examine how agents handled the work.
+
+On a disposable Cerebro export at `a4db2b2`, the installed engine upgraded a 2.0.0 baseline to 2.0.1 and preserved the owner note and application files. It processed 678 eligible sources in three batches and reused all 678 on repeat. The test intentionally left all 73 area accounts and their reviews pending. The completion check correctly declined to certify them.
+
+All 373 tests and the standalone, paired and historical evaluations passed on Node 24. The Storybook checks passed at both widths, all 14 screenshots matched and the visual test detected the intentionally changed view. Claude Code, Gemini CLI and Antigravity were not requalified for this patch.
+
+## 2.0.0 record
 
 The 2.0 release was tested with Node 24 on Linux and Playwright Chromium. See the [paired replay and independent review](longitudinal.md) and the [historical comparison](temporal.md) for positive, neutral and negative results.
 
