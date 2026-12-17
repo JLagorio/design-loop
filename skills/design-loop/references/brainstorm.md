@@ -1,0 +1,7 @@
+# Develop ideas before picking one
+
+Start with the job and the moment that breaks down. If only a symptom is known, **investigate different explanations before narrowing**. For example, a repeated task could come from duplicate creation, display in two groups or an unfinished handoff. Look for at least two distinct mechanisms across plausible paths within the requested scope. Show the owner which observation separates them and offer an idea for each supported explanation. One convincing example cannot establish the reported cause. If only one is supported, name the gap instead of inventing another. If no instance is available, give conditional ideas and ask for one concrete episode.
+
+Generate genuinely different mechanisms before evaluating any. Try changing when the decision occurs, what context stays visible, who acts, or whether a step can disappear. Include the smallest change that uses something already present. Challenge a favorite by developing a credible rival that serves a different constraint. Discard synonyms, decorative variations and anything ruled out by the owner.
+
+For each surviving idea, describe what a person would do differently, why that could help, and the failure or cost it introduces. Use the same example for ideas addressing the same cause. Give a cheap way to tell which idea fits. If the user wants ideas only, keep the set open. If they want a direction too, compare before recommending. No unsolicited prototype, formal design selection or backlog.

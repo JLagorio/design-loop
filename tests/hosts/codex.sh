@@ -54,6 +54,8 @@ JS
 if [[ ${ACTIVATION_FIXTURE:-0} == 1 ]]; then
   env -i PATH="$PATH" TMPDIR="$sandbox" HOME="$sandbox/home" CODEX_HOME="$sandbox/config" \
     node "$repo/tests/hosts/activation.mjs" codex "$(cat "$sandbox/engine-path")"
+  env -i PATH="$PATH" TMPDIR="$sandbox" HOME="$sandbox/home" CODEX_HOME="$sandbox/config" \
+    node "$repo/tests/hosts/activation.mjs" codex "$(cat "$sandbox/engine-path")" scoped
 fi
 if [[ -n ${PROJECT_COPY:-} ]]; then
   env -i PATH="$PATH" HOME="$sandbox/home" node "$repo/tests/hosts/pilot.mjs" codex \

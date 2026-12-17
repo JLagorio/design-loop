@@ -1,0 +1,6 @@
+# Compare on equal terms
+
+1. Name both sides in the owner's words. Check whether they are actually different, already overlap or solve different jobs. Inspect each independently. For a proposed option, mark simulated steps. For supplied examples outside the product, stay within the material the owner authorized.
+2. Set criteria from the goal **before** judging. Use one realistic starting state, the same intended result and the same costly exception for every option. Cover each side from entry to result and return. Compare what people know at the decision, what they must carry between steps, what can go wrong and how to recover. Verify the decisive difference with specific evidence from each side.
+3. Keep the current path as a control. Check what each option leaves unreachable, including partial completion, unavailable items and return paths. A hybrid must resolve the conflict between its parts. Identify where each option wins and what would make the apparent winner lose. Challenge the owner's initial hunch and your own with the strongest contrary case.
+4. Explain the difference that matters and the evidence behind it. For a pure comparison, stop at the trade-off. For a recommendation, state which criterion drives it. If an unknown could flip it, make that the next decision or check. Avoid invented scores and false precision.

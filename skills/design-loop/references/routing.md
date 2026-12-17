@@ -1,25 +1,35 @@
-# Choosing a procedure
+# Select work by outcome
 
-| Request | Action |
+Keep all requested outcomes and restrictions in view. An explicit scope limit governs every step. Choose the route yourself. Never treat examples, a hypothetical build or a failure report as permission to edit.
+
+## Scoped work without the helper
+
+Read [investigation](investigate.md) first. Then load the applicable procedures in this order, once each. The same steps are assembled by the installed helper. Use the applicable sections and return the requested result in the owner's terms.
+
+1. Failure or requested repair → [diagnosis](diagnose.md).
+2. Workflow map, ideas, comparison or direction → [product](product.md). A workflow here is the user's task.
+3. Generate ideas → [brainstorming](brainstorm.md). Keep brainstorming conversational.
+4. Compare or recommend → [comparison](compare.md). Decide a direction or priority → [strategy](strategy.md).
+5. Plan or implement → [planning](plan.md). A plan alone ends in chat. No edits, stored answers, prototypes or new services.
+6. Explicitly requested fix or build → [execution](execution.md) and [delivery](delivery.md). Check current task state first for persistent work. Respect existing approvals and independent verification. Use a fix only for a fully specified minor correction. Reassess after diagnosis. Any change in authority, workflow or consequences needs [design](design.md), review and approval before building. Never broaden a clear correction into a redesign.
+
+## Specialist work
+
+| Intended result | Procedure and boundary |
 | --- | --- |
-| workflow, recover | Read the [execution procedure](execution.md). Resume the verified task head and retain the original scope, forbidden outcomes, independent assignments and evidence through recovery. |
-| init, onboard | [Run init](initialize.md), source-check every production area, synthesize the product and arrange independent cross-area review. Stop before feature work. |
-| survey | Run the read-only survey check from [initialization](initialize.md). Report area states, remaining work and missing runtime evidence. |
-| discover, refresh | [Discover](discovery.md) the product. Refresh requested claims against current sources. Present a concise product map, current design conventions, up to three opportunities and a recommended first slice. Preserve owner notes. Establish one verified baseline before expanding. |
-| audit, assess, drift | [Investigate](discovery.md) in read-only mode. Use [product](product.md) and [design](design.md) checks on the requested scope. Rank evidence and uncertainty. Offer a testable next change. |
-| product, domain, requirements, prioritize, architecture, journey, workflow | Follow [product decisions](product.md). Map user intent to observable results, including interruption and adverse cases. |
-| explore, prototype, critique, design, design-system, interaction, accessibility, polish, extract, handoff | Apply [design](design.md). For a material new workflow, develop A–D, obtain an independent comparison, then stop for a choice. Test the selected prototype, refine the reference and stop for design approval. For an isolated critique, produce findings only. |
-| storybook audit, build, verify, maintain | Follow [Storybook](storybook.md) to inspect or develop the product's actual gallery. With no verb, start with audit. Keep component verification and application verification separate. |
-| plan, build, deliver, verify, visual-review, regression | Use [delivery](delivery.md). Recheck relevant approvals. Implement only authorized changes, then require fresh independent evidence. A verification-only request leaves implementation untouched. |
-| learn, reconcile, promote | Use [learning](learning.md) to test a procedure, reconsider stale guidance or prepare a sanitized proposal. Never automatically export it. |
-| status, resume, board | Use [continuity](continuity.md). For resume, act on the next authorized step. For status or board, present the current state without advancing it. |
+| Initialize or onboard the whole product | Follow the entry skill's init instructions and [initialization](initialize.md). Include [product discovery](partner.md) and independent review. Stop before feature work. |
+| Survey or finish | Check current progress with [initialization](initialize.md). Survey is read-only. Use `finish`, adding `--write` only to save a requested report. |
+| Product-wide discovery, refresh or drift | Follow [discovery](discovery.md). Verify claims against current sources and preserve owner notes. Show the map, conventions, uncertainty and recommended slice. Use [partner](partner.md) for broad priorities. |
+| Opportunities, research, product strategy records, preferences or feedback | Follow [partner](partner.md). Separate forecasts, owner choices and observed outcomes. Use scoped strategy for “help me form a strategy” about one task. |
+| Audit or assess | [Investigate](discovery.md) read-only. Use [product](product.md) and [design](design.md) against the requested scope. Rank evidence and uncertainty. |
+| Explore designs, prototype, critique, polish, extract, design system, accessibility, interaction or handoff | Follow [design](design.md). For a material design choice compare A–D independently. Stop for a choice, then test and refine the selection and obtain design approval. Critique alone returns findings. A request to compare two existing experiences needs no design selection. |
+| Storybook | Follow [Storybook](storybook.md). Default to audit. Verify the gallery and application separately. For persistent delivery also follow [execution](execution.md). |
+| Verify, visual review or regression check only | Use [delivery](delivery.md) from verification onward and [verification](verification.md). Keep implementation and baselines untouched. |
+| Recover or inspect an execution journal | Use [execution](execution.md) for an explicit engine workflow task. Check the head before advancing. A request to understand a user's workflow is a map. |
+| Status, board or resume | Use [continuity](continuity.md). Only resume advances work. For an interrupted survey resume [initialization](initialize.md) through finish. |
+| Learn, reconcile or promote | Use [learning](learning.md). Check contradictory knowledge and recurring patterns. Never export automatically. |
+| Diagnose plugin setup | Use [runtime](runtime.md) and `doctor`. Add `--self-test` for a disposable check. A broken product feature goes to diagnosis. |
 
-If an explicit name is ambiguous, use the rest of the request. If a user asks only for help, show init, audit, explore, storybook, build, verify, learn and resume with a concrete example. For a small fix with specified behavior, skip unrelated exploration. Never use this shortcut for a change in authority, workflow or consequences.
+For help or a bare tag give a few concrete examples, like “Compare these two flows and help me pick a direction”, “Plan a fix for lost edits” and “Audit this product”. If an explicit task is ambiguous, check the surrounding request and available evidence first. Ask only about a material unresolved distinction.
 
-## Close the loop
-
-- Check the actual artifact, workflow or change with a **different reviewer**. Dispatch separate isolated subagents in parallel for independent product, engineering, design, accessibility or Storybook checks as the work warrants. If unavailable, use another person or session with no authorship. Give them the task, constraints, references and raw observations. Withhold the proposed conclusion. Self-review is useful but cannot close an independent check.
-- Reproduce failures, revise one cause and repeat the failed case, main path and an adjacent case. Limit to two unsuccessful repair attempts per issue. Report blockers honestly. Preserve previous evidence. Do not imply working software from static evidence.
-- Accept explicit owner choices and approvals in the conversation. Record the approved revision and reason when persistent work is authorized. Do not invent approval or treat a selection as permission to deploy. A changed reference invalidates dependent decisions.
-- After a correction, surprising outcome or repeatable success, run the learning procedure on the smallest candidate. For read-only requests simply describe it. For durable work save a proposal if justified. An unverified proposal cannot guide future work.
-- End with the result, scope inspected, evidence, what remains unverified, and the next decision if one is due. Never label unfinished or self-checked work independently verified.
+Apply the entry skill's closing steps to every route.

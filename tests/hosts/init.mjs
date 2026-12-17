@@ -3,13 +3,23 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { statSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { isAbsolute, join } from 'node:path'
+import { dirname, isAbsolute, join } from 'node:path'
 import manifest from '../../plugin.json' with {type:'json'}
 
 const engine = process.argv[2]
 assert.ok(isAbsolute(engine), 'Pass the absolute installed engine path')
 const app = mkdtempSync(join(tmpdir(), 'design-loop-init-'))
 try {
+  const guide = join(dirname(engine), 'guide.mjs')
+  const discussion = execFileSync(process.execPath, [guide, 'compare', 'strategy', 'plan'], {
+    cwd:app, encoding:'utf8', timeout:10000
+  })
+  assert.match(discussion, /^Mode: discussion/)
+  assert.deepEqual([...discussion.matchAll(/^--- references\/(.+)\.md ---$/gm)].map(m => m[1]),
+    ['investigate','product','compare','strategy','plan'])
+  const repair = execFileSync(process.execPath, [guide, '--fix'], {cwd:app, encoding:'utf8', timeout:10000})
+  assert.match(repair, /references\/diagnose\.md[\s\S]*references\/delivery\.md/)
+  console.log('PASS · Installed discussion and repair procedures load outside the checkout')
   mkdirSync(join(app, 'ui'))
   writeFileSync(join(app, 'ui/Button.tsx'), 'export const Button = props => <button {...props}/>')
   writeFileSync(join(app, 'Checkout.tsx'), `import { Button } from './ui/Button'

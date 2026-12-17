@@ -41,7 +41,7 @@ Every request has `version` equal to 1, `task`, a unique event `id`, and `action
 }
 ```
 
-Use real identities, user intent and project paths. Include all relevant existing work files, agreed scenarios, failures, recovery and adjacent regressions. Optional `protect` binds files that must stay unchanged. Optional `create` reserves new files. Avoid private data. A build adds `dependsOn` with the already owner-approved design review for this same task. A Storybook task includes the `storybook` role. An audit allows no new files or changes to the subject. Every role must independently check every expected outcome and each forbidden effect.
+Use real identities, user intent and project paths. Choose at least two distinct review roles from `product`, `engineering`, `design`, `accessibility` and `storybook`. Use the board to find existing tasks. Query a specific task only if it already exists. Include all relevant existing work files, agreed scenarios, failures, recovery and adjacent regressions. Optional `protect` binds files that must stay unchanged. Optional `create` reserves new files. Avoid private data. A build adds `dependsOn` with the already owner-approved design review for this same task. A Storybook task includes the `storybook` role. An audit allows no new files or changes to the subject. Every role must independently check every expected outcome and each forbidden effect.
 
 ### Start and submit
 

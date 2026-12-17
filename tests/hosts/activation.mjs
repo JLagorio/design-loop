@@ -10,7 +10,9 @@ import {dirname,join,resolve} from 'node:path'
 import {createInterface} from 'node:readline'
 import {stripVTControlCharacters} from 'node:util'
 
-const [host,engine]=process.argv.slice(2)
+const [host,engine,scenario]=process.argv.slice(2)
+const scoped = 'Compare the queue and the detail page and help me form a strategy. No edits.'
+assert.ok(!scenario || (host==='codex' && scenario==='scoped'))
 assert.ok(['codex','claude','gemini'].includes(host))
 assert.deepEqual(readdirSync('.'),[])
 assert.equal(process.env.HOME,resolve('../home'))
@@ -41,7 +43,8 @@ function respond(res,route,request){
   const gemini=host==='gemini' && /^\/v1beta\/models\/[\w.-]+:(streamG|g)enerateContent$/.test(route)
   if(!codex && !claude && !gemini) return res.writeHead(404).end()
   const messages=codex?request.input:claude?request.messages:request.contents
-  completeBody ||= JSON.stringify(messages??[]).includes(JSON.stringify(skill).slice(1,-1))
+  const body = JSON.stringify(messages??[])
+  completeBody ||= body.includes(JSON.stringify(skill).slice(1,-1)) && (!scenario || body.includes(scoped))
   const usage={input_tokens:1,output_tokens:1}
   if(codex){
     const item={id:'msg_fixture',type:'message',role:'assistant',status:'completed',
@@ -96,7 +99,7 @@ function startCodex(url){
     }
     if(e.id===2){
       if(e.result.modelProvider!=='fixture') return client.kill()
-      send('turn/start',{threadId:e.result.thread.id,input:[{type:'text',text:'$design-loop:design-loop init',text_elements:[]}]},3)
+      send('turn/start',{threadId:e.result.thread.id,input:[{type:'text',text:'$design-loop:design-loop '+(scenario ? scoped : 'init'),text_elements:[]}]},3)
     }
     if(e.method==='turn/completed'){
       acknowledged=e.params.turn.status==='completed'
@@ -150,7 +153,7 @@ try {
   try {await once(client,'close')} finally {clearTimeout(timeout)}
   assert.ok(acknowledged,host+' did not complete a local fixture turn')
   assert.ok(completeBody,host+' did not supply the complete installed skill body. Check activation and size limits.')
-  console.log('PASS · '+host+' activated the complete installed skill ('+Buffer.byteLength(skill)+' body bytes) via loopback')
+  console.log('PASS · '+host+' activated the complete installed skill ('+Buffer.byteLength(skill)+' body bytes) via loopback for '+(scenario || 'init'))
 } finally {
   listener.close()
   listener.closeAllConnections()
