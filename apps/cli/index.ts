@@ -7,6 +7,7 @@ import { dependencies, query, scanProduct, type Snapshot } from '../../packages/
 import { productRoot, policy } from '../../packages/core/config.js'
 import { auditDesign } from '../../packages/design/index.js'
 import { history, drift, save } from '../../packages/store/index.js'
+import { storybook } from '../../packages/storybook/index.js'
 import { inspect } from '../../packages/browser/index.js'
 import { coordinate } from '../../packages/reviews/index.js'
 import { learn, blind } from '../../packages/learning/index.js'
@@ -24,9 +25,12 @@ const help = `Design Loop ${pkg.version}   ·   node engine.mjs COMMAND [--root 
   design                      Inspect tokens, scales and design findings.
   impact FILE_OR_NODE         Find reverse dependencies.
   history | drift             List local snapshots or compare current sources with the last save.
+  storybook [--target FILE#COMPONENT] [--stage | --write | --compile | --build DIR]
+    [--ids ID,ID] [--widths 375,1280] [--axe] [--capture NEW_DIR]
+    Stage a proposal or create a new story. Only --compile executes trusted project code.
   browser [--build DIR]       Inspect an approved Storybook build or --html PAGE within a build.
     [--ids ID,ID] [--widths 375,1280] [--axe] [--timeout-ms 15000]
-    [--capture NEW_DIR] [--baseline DIR]
+    [--capture NEW_DIR] [--baseline DIR] [--keyboard] [--journey FILE]
   review [--input FILE] [--write]    Dispatch packets or validate independent results.
   learn  [--input FILE] [--write]    Assess corrections and optionally propose a lesson.
   blind --input FILE [--reveal]      Prepare a masked comparison or score returned ballots.
@@ -38,13 +42,14 @@ Paths other than --root are relative to the selected product. No install or proj
 const flags:Record<string,string[]> = {
   init:['read-only'], audit:[], survey:['next'], changes:[], 'init-review':['author','engineering','design'],
   scan:['write'], check:[], design:[], impact:['target'], history:[], drift:[],
-  browser:['build','ids','widths','timeout-ms','axe','capture','baseline','html'],
+  storybook:['target','stage','write','compile','build','ids','widths','capture','axe'],
+  browser:['keyboard','journey','build','ids','widths','timeout-ms','axe','capture','baseline','html'],
   review:['input','write'], learn:['input','write'], blind:['input','reveal'], status:[], recall:[], mcp:[]
 }
 const str = {type:'string'} as const
 const bool = {type:'boolean'} as const
 const options = {'read-only':bool,author:str,engineering:str,design:str,root:str,json:bool,write:bool,target:str,build:str,ids:str,widths:str,'timeout-ms':str,axe:bool,
-  next:str,capture:str,baseline:str,html:str,input:str,reveal:bool}
+  next:str,stage:bool,compile:bool,keyboard:bool,journey:str,capture:str,baseline:str,html:str,input:str,reveal:bool}
 
 function parse(args:string[]) {
   const {values,positionals,tokens} = parseArgs({args,options,allowPositionals:true,tokens:true})
@@ -144,12 +149,20 @@ async function run() {
       if (!v.input) throw Error('Provide comparison data with --input')
       return output(blind(root,{input:v.input,reveal:v.reveal}))
     }
+    case 'storybook': {
+      const widths=v.widths?.split(',').map(Number)
+      if (widths && widths.length>12) throw Error('Select at most 12 widths per run')
+      const result=await storybook(root,{target:v.target,stage:v.stage,write:v.write,compile:v.compile,
+        build:v.build,ids:v.ids?.split(','),axe:v.axe,widths,capture:v.capture})
+      if (!result.ok) process.exitCode=1
+      return output(result)
+    }
     case 'browser': {
       const defaults = policy(root).browser
       const widths = v.widths?.split(',').map(Number) ?? defaults.widths
       if (widths.length>12) throw Error('Select at most 12 widths per run')
       const result = await inspect(root,{widths, build:v.build,ids:v.ids?.split(','),html:v.html,
-        axe:v.axe ?? defaults.axe, capture:v.capture,baseline:v.baseline,
+        axe:v.axe ?? defaults.axe,keyboard:v.keyboard,journey:v.journey,capture:v.capture,baseline:v.baseline,
         timeoutMs:v['timeout-ms'] === undefined ? defaults.timeoutMs : Number(v['timeout-ms'])})
       if (!result.ok) process.exitCode = 1
       return output(result)

@@ -52,7 +52,7 @@ export async function evidencePaths(root: string, build: string, capture?: strin
 
 export type Matrix = {
   engine: number; platform: string; chromium: string; ids: string[]; widths: number[];
-  height: number; mode: 'storybook' | 'html';
+  height: number; mode: 'storybook' | 'html'; journey?: string;
 };
 
 export async function evidence(paths: { destination: string; source?: string }, matrix: Matrix, png?: PngCodec) {

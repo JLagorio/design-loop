@@ -2,6 +2,27 @@
 
 Use this flow for a component gallery, shared design system or reusable UI. Work in the intended application. For a read-only audit, return findings in chat using existing files and permitted evidence. Leave dependencies, sources, outputs and baselines untouched. For a build request, establish the baseline first, implement the prioritized slice and have a fresh reviewer reproduce it. Follow [independent verification](verification.md) throughout.
 
+## Automate the audit and reviewed slice
+
+Set `SKILL` to the installed directory containing `SKILL.md`. Set `PRODUCT` to the approved root of the package that owns the components. First run the read-only planner, or inspect the current `.design-loop/storybook/plan.json` from init.
+
+```sh
+node "$SKILL/scripts/engine.mjs" storybook --root "$PRODUCT" --json
+```
+
+Compare the returned component targets, consuming files, state names, blockers and actual test expectations. Check equivalent stories under other names. Stop before any writes for an audit-only request. For a build request, select a single supported target from the plan. Start with a missing state that affects a real task.
+
+```sh
+target='src/ui/Toggle.tsx#Toggle'
+node "$SKILL/scripts/engine.mjs" storybook --root "$PRODUCT" --target "$target" --stage --json
+```
+
+Read the inert `.txt` draft, intended destination, imports, inferred prop fixtures and play assertions. It assumes React and `storybook/test` support. Local typed function props can produce checked, disabled, pending, error, long-label and variant states. Verify actual behavior and fill missing providers, actions and mocks manually. A mount assertion alone leaves interaction and recovery untested. Do not execute stories involving real services or native writes.
+
+Only when authorized to add project files, use the same selection with `--write` to create a new adjacent story. Compare the generated digest to the draft, inspect the diff and confirm that the story glob includes the file. Never overwrite an existing story automatically.
+
+Only for a trusted build request, run `storybook --root "$PRODUCT" --target "$target" --compile --axe --widths 375,1280 --json` through the same engine. This executes the approved package's local Storybook, project configuration and browser tooling. It installs nothing. A fresh output directory, matching IDs and source paths, passing play cases and requested browser checks are required. For an existing approved output use `--build storybook-static` in place of `--compile`. For custom stories use explicit `--ids` instead of `--target`. State unknown freshness when using prebuilt assets. On compile failure retain the error and diagnose the project's trusted build. Do not use an old index as proof. Ask fresh reviewers to rebuild independently, challenge generated assertions and compare a real consumer.
+
 ## 1. Audit the current application
 
 Locate the authoritative package, component entry points, consuming screens and any gallery. Inspect the lockfile, package scripts, CI and relevant Storybook configuration as text. Identify the actual renderer, builder, config directory, story globs, exclusions, aliases, test integration, global styles, providers, mocks and output directory. Check for multiple Storybooks in a workspace. Do not run unknown config or package scripts during discovery.

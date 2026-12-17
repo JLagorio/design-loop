@@ -2,7 +2,7 @@ import { lstat, readFile } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { BrowserContext } from 'playwright-core';
 
-export type Target = { id: string; file: string; hasPlay: boolean };
+export type Target = { id: string; file: string; hasPlay: boolean; sourceHint?:string };
 
 export function within(parent: string, child: string): boolean {
   const path = relative(parent, child);
@@ -48,12 +48,16 @@ export async function inventory(build: string, ids?: string[], html?: string): P
   }
   const stories = new Map<string, Target>();
   for (const [key, value] of Object.entries(index.entries)) {
-    const entry = value as { type?: string; subtype?: string; id?: string; tags?: unknown } | null;
+    const entry = value as { type?: string; subtype?: string; id?: string; tags?: unknown; importPath?:unknown } | null;
     if (entry?.type !== 'story' || (entry.subtype && entry.subtype !== 'story')) continue;
     if (entry.id !== key || !key || key.length > 512 || /[\x00-\x1f]/.test(key)) {
       throw new Error('Invalid Storybook index ID');
     }
-    stories.set(key, { id: key, file: 'iframe.html', hasPlay: Array.isArray(entry.tags) && entry.tags.includes('play-fn') });
+    // A story import is a hint only. Never open a file named by the built index.
+    const path=typeof entry.importPath==='string' ? entry.importPath.replace(/^\.\//,'') : '';
+    const sourceHint=/^(?:[\w-]+\/)*[\w.-]+\.stor(?:y|ies)\.(?:[cm]?[jt]sx?|mdx|vue|svelte)$/i.test(path)
+      && !path.split('/').some(part=>part.startsWith('.')||part==='node_modules') ? path : undefined;
+    stories.set(key, { ...(sourceHint?{sourceHint}:{}), id: key, file: 'iframe.html', hasPlay: Array.isArray(entry.tags) && entry.tags.includes('play-fn') });
   }
   const requested = ids ?? [...stories.keys()].sort();
   if (!requested.length || new Set(requested).size !== requested.length) {

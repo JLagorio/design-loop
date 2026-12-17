@@ -17,7 +17,7 @@ function files(...areas:string[]) {
     'intelligence/application-graph.json','intelligence/component-registry.json',
     'intelligence/route-registry.json','intelligence/dependency-map.json','intelligence/workflow-traces.json',
     'design-system/tokens.json','design-system/components.json','design-system/patterns.json',
-    'design-system/inconsistencies.json','storybook/inventory.json','storybook/coverage.json','storybook/gaps.json',
+    'design-system/catalog.json','design-system/inconsistencies.json','storybook/plan.json','storybook/inventory.json','storybook/coverage.json','storybook/gaps.json',
     'audits/coverage.json','audits/baseline.json','audits/profile.json','reports/baseline.html',
     'backlog/findings.json','backlog/recurrence.json',...areas
   ]
@@ -54,7 +54,7 @@ test('area retirement preserves changed and foreign pages while checking live ou
   const {root,path,publish,read}=rig(t)
   writeFileSync(path('PRODUCT.md'),'important human notes')
   const first=await publish(files(alpha,beta,gamma))
-  assert.equal(first.files.length,33)
+  assert.equal(first.files.length,Object.keys(files(alpha,beta,gamma)).length)
   assert.equal(read('PRODUCT.md'),'important human notes')
   assert.equal(read('reports/current/PRODUCT.md'),'generated reports/current/PRODUCT.md')
   assert.equal(await checkViews(root),true)

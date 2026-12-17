@@ -23,7 +23,7 @@ For persistent init verify the returned files on disk under `.design-loop/`. Git
 | Product notes | `PRODUCT.md`, `DESIGN.md`, `ARCHITECTURE.md`, `DOMAIN.md`, `WORKFLOWS.md`, `NAVIGATION.md` at the root and six generated versions in `reports/current/`. Compare preserved owner notes with the latest generated versions. |
 | Production coverage | `audits/coverage.json`, `audits/baseline.json`, `audits/profile.json` and one `areas/<slug>-<12hex>.md` per current production area. Use actual generated paths. |
 | Intelligence | Application graph, component registry, route registry, dependency map and `intelligence/workflow-traces.json`. |
-| Design and Storybook | Tokens, components, patterns and inconsistencies in `design-system/`. Inventory, coverage and gaps in `storybook/`. |
+| Design and Storybook | Read `design-system/catalog.json` for token aliases, component contracts, usage and single-site styles. Examine `storybook/plan.json` for missing states and blockers. Do not create stories or execute project code from init alone. Inventory, coverage and gaps in `storybook/`. |
 | Follow-up | `backlog/findings.json`, `backlog/recurrence.json`, `reports/baseline.html`, `state.sqlite`, the returned review plan and directories for reviews, decisions and knowledge. |
 
 Report missing or mismatched outputs explicitly. Preserve conflicting files. Never repair an incomplete generated map by hand.

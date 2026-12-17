@@ -15,6 +15,10 @@ Use available Node 22.18+ on the 22 line or 24.11+ for the engine. Do not bootst
 
 For a reviewed, trusted local build with approved project-local Playwright and Chromium, run `browser --build storybook-static --widths 375,1280`. Select exact IDs with `--ids ID,ID`. For an exported page use `browser --build dist --html index.html`. Include `--axe` when the approved project supplies axe-core. To compare against a reviewed reference, use `--baseline REL_DIR --capture NEW_REL_DIR` with local pngjs and permission to save screenshots. Never silently regenerate a baseline.
 
+Compare the measured `visual` geometry and `responsive` deltas for the same state across widths. Inspect clipping, five-point hit tests, small targets and heading hierarchy. Confirm source candidates in the selected revision. Reproduce warnings before treating them as defects. DOM selectors are scoped to the measured state.
+
+For an approved disposable interaction, `--keyboard` records forward Tab stops after capture. On static HTML use `--journey REL_FILE.json` for reviewed local interactions. For example, `{"version":1,"steps":[{"click":{"role":"button","name":"Filter"}},{"visible":{"testId":"filter-panel"}},{"press":"Escape"},{"hidden":{"testId":"filter-panel"}}]}`. End with an assertion. Check each result, including the journey digest and any failed step. Use separate approved runs to measure distinct states. Never treat a successful page load as proof of hydration, a matched selector as proof of persistence or a Tab walk as independent accessibility sign-off. Use story play functions for Storybook. See the [visual protocol](../../../docs/visual.md) for controls and limitations.
+
 Check each case, play status, incomplete accessibility results and warnings. An unexercised play is a coverage gap. Exit 1 identifies failed checks and exit 2 indicates input or setup trouble. Use the [gallery protocol](storybook.md) for the actual build, manual checks and comparison to an application consumer.
 
 ## Delegate and verify

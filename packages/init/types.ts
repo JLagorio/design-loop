@@ -26,7 +26,7 @@ export type Baseline = {
   digest: string
   sourceDigest: string
   counts: {files:number, components:number, stories:number, tokens:number, findings:number, nodes:number, edges:number}
-  stats: Record<'components'|'styles'|'architecture'|'profile',Record<string,number>>
+  stats: Record<'components'|'styles'|'architecture'|'profile',Record<string,number>> & Partial<Record<'system'|'storyPlan',Record<string,number>>>
   stack: string[]
   appRoots: string[]
   backend: Record<string, number>

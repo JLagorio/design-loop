@@ -2,6 +2,8 @@ import { realpath } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import type { Browser, Page, chromium } from 'playwright-core';
+import { loadJourney, replay, type Journey, type JourneyResult } from './journey.js';
+import { compareWidths, linkHints, measurements, type Visual, type Responsive } from './visual.js';
 import { evidence, evidencePaths, type PngCodec } from './snapshots.js';
 import { inventory, origin, pathIn, serve, within, type Target } from './static.js';
 
@@ -14,6 +16,8 @@ export interface BrowserOptions {
   axe?: boolean;
   capture?: string;
   baseline?: string;
+  keyboard?: boolean;
+  journey?: string;
 }
 export interface BrowserFinding {
   rule: string;
@@ -23,6 +27,7 @@ export interface BrowserFinding {
   id: string;
   width: number;
   message: string;
+  selector?: string;
 }
 export interface BrowserCase {
   id: string;
@@ -33,12 +38,16 @@ export interface BrowserCase {
   screenshot?: string;
   changedPixels?: number;
   maxDelta?: number;
+  storySourceHint?: string;
+  journey?: JourneyResult;
+  visual?: Visual;
 }
 export interface BrowserReport {
   ok: boolean;
   cases: BrowserCase[];
   findings: BrowserFinding[];
   limits: string[];
+  responsive: Responsive[];
 }
 
 type StoryWindow = Window & {
@@ -58,7 +67,7 @@ type AxeWindow = Window & {
     }>;
   };
 };
-type Report = (rule: string, message: string, severity?: BrowserFinding['severity']) => void;
+type Report = (rule: string, message: string, severity?: BrowserFinding['severity'], target?:{selector:string}) => void;
 
 function dependency<T>(project: string, names: string[]): T {
   const load = createRequire(join(project, 'package.json'));
@@ -118,7 +127,7 @@ async function accessibility(page: Page, scope: string, source: string, item: Br
     return {
       passes: audit.passes.length,
       violations: audit.violations.map(rule => ({
-        id: rule.id, help: rule.help, count: rule.nodes.length, first: rule.nodes[0]?.target.join(' '),
+        id: rule.id, help: rule.help, count: rule.nodes.length,
       })),
       incomplete: audit.incomplete.map(rule => rule.id),
     };
@@ -126,7 +135,7 @@ async function accessibility(page: Page, scope: string, source: string, item: Br
   item.axe = checks.passes && !checks.violations.length ? 'passed' : 'failed';
   if (!checks.passes) report('axe.empty', 'No axe rules passed. Check the rendered scope.');
   for (const rule of checks.violations) {
-    report('axe.' + rule.id, rule.help + ' (' + rule.count + '). First target ' + rule.first);
+    report('axe.' + rule.id, rule.help + ' (' + rule.count + ' affected)');
   }
   if (checks.incomplete.length) report('axe.incomplete', 'Review manually: ' + checks.incomplete.join(', '), 'warning');
 }
@@ -137,7 +146,8 @@ const roles = ['button', 'link', 'checkbox', 'radio', 'switch', 'textbox', 'sear
 
 async function runCase(
   browser: Browser, build: string, target: Target, item: BrowserCase, timeout: number,
-  report: Report, story: boolean, axe?: string, snapshots?: Awaited<ReturnType<typeof evidence>>,
+  report: Report, story: boolean, hints:Parameters<typeof linkHints>[1], keyboard?:boolean,
+  journey?: Journey, axe?: string, snapshots?: Awaited<ReturnType<typeof evidence>>,
 ) {
   const context = await browser.newContext({
     viewport: { width: item.width, height }, locale: 'en-US', timezoneId: 'UTC', colorScheme: 'light',
@@ -163,6 +173,10 @@ async function runCase(
       if (story) url.search = new URLSearchParams({ id: target.id, viewMode: 'story' }).toString();
       await page.goto(url.href);
       if (story && !await waitForStory(page, target, item, report)) return;
+      if (journey) {
+        item.journey={digest:journey.digest,steps:[],passed:false};
+        await replay(page,journey,item.journey);
+      }
       const scope = story ? '#storybook-root' : '';
       const root = page.locator(scope || 'body');
       await root.waitFor({ state: 'attached' });
@@ -201,7 +215,9 @@ async function runCase(
         return false;
       });
       if (!rendered || !await root.isVisible()) report('browser.empty', 'No visible content in the rendered surface');
-      const width = await page.evaluate(() => document.documentElement.scrollWidth);
+      const measured=await measurements(page,scope,item.width,report,hints);
+      item.visual=measured.visual;
+      const width=item.visual.documentWidth;
       if (width > item.width) report('layout.overflow', 'Document width ' + width + 'px exceeds ' + item.width + 'px');
       for (const role of roles) {
         const count = await root.getByRole(role, { name: /^$/ }).count();
@@ -218,6 +234,8 @@ async function runCase(
           if (diff.changed) report('visual.changed', diff.message);
         }
       }
+      // Tab traversal may change UI state. Keep it after the static capture.
+      if (keyboard) await measured.keyboard();
     };
     await Promise.race([
       inspectPage(),
@@ -226,7 +244,10 @@ async function runCase(
       }),
     ]);
   } catch (error) {
-    report('browser.incomplete', error instanceof Error ? error.message : 'Page inspection failed');
+    if (item.journey && !item.journey.passed) {
+      const n=item.journey.steps.length;
+      report('journey.failed','Journey stopped at step '+n+' ('+item.journey.steps.at(-1)?.action+'). Check the approved target and UI state.');
+    } else report('browser.incomplete', error instanceof Error ? error.message : 'Page inspection failed');
   } finally {
     clearTimeout(timer);
     await context.close();
@@ -244,6 +265,8 @@ export async function inspect(root: string, opts: BrowserOptions = {}): Promise<
   }
   if (!Number.isInteger(timeout) || timeout < 1 || timeout > 300_000) throw new Error('Invalid timeout');
   const build = await pathIn(project, folder, 'directory');
+  if (opts.journey!==undefined && !opts.html) throw Error('Use journeys only with --html. Check Storybook interactions via play.');
+  const journey=opts.journey===undefined ? undefined : await loadJourney(project,opts.journey);
   const targets = await inventory(build, opts.ids, opts.html);
   const paths = await evidencePaths(project, build, opts.capture, opts.baseline);
   const { chromium: driver } = dependency<{ chromium: typeof chromium }>(project, ['playwright', 'playwright-core']);
@@ -253,12 +276,18 @@ export async function inspect(root: string, opts: BrowserOptions = {}): Promise<
   if (paths?.source && !png?.sync?.read) throw new Error('Invalid project-local pngjs');
   const cases: BrowserCase[] = [];
   const findings: BrowserFinding[] = [];
-  const limits = ['Chromium only. Review keyboard, assistive technology and product behavior independently.'];
+  const hints:Parameters<typeof linkHints>[1]=new Map();
+  const limits = ['Chromium only. Confirm assistive technology and product behavior independently.',
+    'Layout warnings are geometry and hit-test observations. They do not establish usability or conformance.'];
+  limits.push(opts.keyboard ? 'Tab order starts after the rendered state. Check reverse navigation, traps and focus indicators manually.'
+    : 'No keyboard walk requested.');
+  if (opts.html && !journey) limits.push('Initial HTML state only. Hydration and interactions are unverified.');
   if (!axe) limits.push('axe-core was not requested. Accessible name checks cover common control roles.');
   if (!paths?.source) limits.push('No visual baseline compared.');
   const browser = await driver.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   try {
     const snapshots = paths && await evidence(paths, {
+      ...(journey ? {journey:journey.digest} : {}),
       engine: 1, platform: process.platform + '-' + process.arch, chromium: browser.version(),
       ids: targets.map(t => t.id), widths, height, mode: opts.html ? 'html' : 'storybook',
     }, png);
@@ -268,18 +297,22 @@ export async function inspect(root: string, opts: BrowserOptions = {}): Promise<
         const item: BrowserCase = {
           id, width, ok: true, play: opts.html ? 'not-applicable' : 'unverified', axe: opts.axe ? 'unverified' : 'skipped',
         };
+        if (target.sourceHint) item.storySourceHint=target.sourceHint;
         cases.push(item);
-        const report: Report = (rule, detail, severity = 'error') => {
+        const report: Report = (rule, detail, severity = 'error', node) => {
           if (severity === 'error') item.ok = false;
           const message = detail.replace(/[\r\n]+/g, ' ').slice(0, 400);
-          findings.push({ rule, severity, file: join(folder, target.file), line: 1, id, width, message });
+          findings.push({ rule, severity, file: join(folder, target.file), line: 1, id, width, message, ...(node?{selector:node.selector}:{}) });
         };
-        await runCase(browser, build, target, item, timeout, report, !opts.html, axe, snapshots);
+        await runCase(browser, build, target, item, timeout, report, !opts.html, hints, opts.keyboard, journey, axe, snapshots);
       }
     }
     const ok = cases.every(item => item.ok);
     if (ok) await snapshots?.finish();
-    return { ok, cases, findings, limits };
+    linkHints(project,hints,limits);
+    const responsive=compareWidths(cases);
+    if (responsive.length<targets.length*(widths.length-1)) limits.push('Some requested viewports could not be measured.');
+    return { ok, cases, findings, limits, responsive };
   } finally {
     await browser.close();
   }

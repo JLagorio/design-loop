@@ -1,3 +1,5 @@
+import { extractSystem, systemMarkdown } from '../design/system.js'
+import { planStories } from '../storybook/index.js'
 import { sourceDelta } from './delta.js'
 import { loadIndex } from '../store/index-cache.js'
 import { createHash } from 'node:crypto'
@@ -88,6 +90,8 @@ export async function initialize(root:string, readOnly = false, onBatch?:ScanOpt
   const digest = fingerprint(settings,sources,project,snapshot.resolution?.digest ?? resolutionDigest(root))
   const workflow = traceWorkflows(sources.files,snapshot)
   linkNativeCommands(root,workflow)
+  const system=extractSystem(sources.files,snapshot)
+  const storyPlan=planStories(sources.files,snapshot,project)
   const components = analyzeComponents(sources.files,snapshot)
   const styles = analyzeStyles(sources.files,snapshot)
   const architecture = analyzeArchitecture(sources.files,snapshot)
@@ -135,8 +139,12 @@ export async function initialize(root:string, readOnly = false, onBatch?:ScanOpt
       qty(a.sharedWithIO,'shared module')+' with I/O'].join(', ')+'.')
   staticStep('Design signals',s.cssFiles+s.jsxFiles,snapshot.limits,
     qty(counts.tokens,'token')+'. '+qty(findings.filter(f=>f.category==='design').length,'design finding')+'. Check actual focus, contrast and layout in the product.')
+  const ds=system.stats
+  staticStep('Design system',ds.tokens+ds.components,system.css.errors.length || system.scripts.errors.length ? ['parse'] : [],
+    ds.tokens+' distinct token names · '+ds.aliases+' alias references · '+ds.variants+' declared choices · '+
+    ds.sharedComponents+' shared components · '+ds.bespokeStyles+' single-site style combinations. Check the computed cascade.')
   staticStep('Storybook inventory',storybook.state==='not-detected' ? 0 : 1,storybook.state==='invalid-index' ? ['index'] : [],
-    storybook.state+' · '+qty(p.sourceStories,'source story','source stories')+', '+p.indexedStories+' indexed, '+qty(p.unlinkedComponents,'component')+' without an observed link. Build freshness unknown.')
+    storybook.state+' · '+qty(p.sourceStories,'source story','source stories')+', '+p.indexedStories+' indexed, '+qty(p.unlinkedComponents,'component')+' without an observed link. '+storyPlan.counts.ready+' candidates for story generation. Build freshness unknown.')
   stages.push({name:'Product investigation',state:'pending',detail:'Use survey to check source-backed host notes across '+areas.length+' production areas.'},
     {name:'Rendered experience',state:'pending',detail:'Compare distinct screens at narrow and wide widths, including keyboard use, loading, failure and recovery.'},
     {name:'Independent review',state:'pending',detail:'Assign separate design and engineering reviewers. Use status for subsequent review results.'})
@@ -144,7 +152,7 @@ export async function initialize(root:string, readOnly = false, onBatch?:ScanOpt
     coverageDetail.skippedFiles || !coverageDetail.enumerationComplete ? 'Review omissions in the coverage inventory before drawing conclusions about reuse or architecture.' :
     top.length ? top[0].file+':'+top[0].line+' · '+top[0].action : 'Compare representative user journeys in an approved preview at narrow and wide widths.'
   const data:Baseline = {version:1,engine:pkg.version,digest,sourceDigest:snapshot.sourceDigest,counts,areas,coverageDetail,workflow,
-    stats:{components:c,styles:s,architecture:a,profile:p},stack,appRoots,backend,storybook,stages,findings,limits,next}
+    stats:{components:c,styles:s,architecture:a,profile:p,system:ds,storyPlan:storyPlan.counts},stack,appRoots,backend,storybook,stages,findings,limits,next}
   const review = plan(data,breadth)
   const coverage = !counts.files || !(s.cssFiles+s.jsxFiles) ? 'unsupported' : limits.length ? 'partial' : 'scanned'
   const previous = await readRecurrence(root)
@@ -157,11 +165,15 @@ export async function initialize(root:string, readOnly = false, onBatch?:ScanOpt
   if (readOnly) { verify(); return {...result,saved:null} }
   const {nodes,edges,tokens,scales} = snapshot
   const outputs:Record<string,string> = notes(data,snapshot,project,sources.files)
+  outputs['DESIGN.md']+='\n'+systemMarkdown(system)+'\n\n## Storybook plan\n\n'+storyPlan.counts.ready+
+    ' components have enough static information to propose a story. Review the [state plan](storybook/plan.json) before generating fixtures.\n'
   // Root notes can belong to the owner. Keep a complete, current linked edition as well.
   for (const [name,body] of Object.entries(outputs)) {
     outputs['reports/current/'+name] = body.replace(/\]\((?=(?:\.\.|areas|audits|backlog|design-system|intelligence|reports|storybook)\/)/g,'](../../')
   }
   Object.assign(outputs,areaNotes(data,snapshot,project,sources.files))
+  outputs['design-system/catalog.json']=JSON.stringify({...system,digest},null,2)+'\n'
+  outputs['storybook/plan.json']=JSON.stringify({version:1,digest,engine:pkg.version,verification:'not-run',...storyPlan},null,2)+'\n'
   outputs['intelligence/workflow-traces.json'] = JSON.stringify({...workflow,digest},null,2)+'\n'
   outputs['backlog/recurrence.json'] = JSON.stringify(changes,null,2)+'\n'
   for (const [name,body] of Object.entries(registries(data,snapshot,project,sources.files))) {
@@ -219,6 +231,7 @@ export function describe(data:Awaited<ReturnType<typeof initialize>>) {
         (data.saved.preserved.length ? ' · Preserved owner notes '+data.saved.preserved.join(', ') : ''),
       'Current notes · '+data.saved.notes+' · '+data.areas.length+' area pages',
       'Static baseline saved. Run survey for pending product investigation. Independent review and rendered checks are separate.',
+      'Design system · .design-loop/design-system/catalog.json · Storybook plan · .design-loop/storybook/plan.json',
       'Workflow traces · '+data.saved.traces,'Finding history · '+data.saved.recurrence,
       'Coverage · '+data.saved.coverage,'Baseline · '+data.saved.baseline,'Inventory · '+data.saved.graph,'Profile · '+data.saved.profile,
       'Backlog · '+data.saved.backlog,'Review plan · '+data.saved.reviewPlan,'Review ID · '+data.reviewId] : ['Read only · No files written.'])

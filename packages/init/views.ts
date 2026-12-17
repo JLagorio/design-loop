@@ -12,7 +12,7 @@ const required = [...docs,...docs.map(name=>'reports/current/'+name),
   'intelligence/application-graph.json','intelligence/component-registry.json',
   'intelligence/route-registry.json','intelligence/dependency-map.json','intelligence/workflow-traces.json',
   'design-system/tokens.json','design-system/components.json','design-system/patterns.json',
-  'design-system/inconsistencies.json','storybook/inventory.json','storybook/coverage.json','storybook/gaps.json',
+  'design-system/catalog.json','design-system/inconsistencies.json','storybook/plan.json','storybook/inventory.json','storybook/coverage.json','storybook/gaps.json',
   'audits/coverage.json','audits/baseline.json','audits/profile.json','reports/baseline.html',
   'backlog/findings.json','backlog/recurrence.json'
 ]

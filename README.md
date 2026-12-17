@@ -1,6 +1,6 @@
 # Design Loop
 
-**0.5.1 beta · Product and frontend audits for Codex, Claude Code, Gemini CLI and Antigravity.**
+**0.6.0 beta · Product and frontend audits for Codex, Claude Code, Gemini CLI and Antigravity.**
 
 Install once in your coding client. Open an application and run **Design Loop init**. The bundled engine inspects the selected checkout, generates an offline report with source locations and prepares a review plan. The agent compares distinct product areas, shared controls and architecture. A feature deep dive is a separate request. Existing application code and owner notes stay in place.
 
@@ -23,7 +23,7 @@ Use a fresh session in the **target application**. The Codex and Gemini names ar
 
 ## What a complete init looks like
 
-**Upgrading from 0.3 or 0.4?** [Refresh the installed copy](docs/working-guide.md#upgrade-an-existing-install) in your client. Open a fresh session in the target application. Keep your existing notes, review evidence and cache. Run the qualified init command above. Expect **0.5.1**, eligible versus scanned counts, omitted areas and an application-wide summary. A few feature-specific review packets alone mean initialization is incomplete.
+**Upgrading from 0.3 or 0.4?** [Refresh the installed copy](docs/working-guide.md#upgrade-an-existing-install) in your client. Open a fresh session in the target application. Keep your existing notes, review evidence and cache. Run the qualified init command above. Expect **0.6.0**, eligible versus scanned counts, omitted areas and an application-wide summary. A few feature-specific review packets alone mean initialization is incomplete.
 
 The scanner processes **every eligible batch**. The default 256 files and 8 MiB are batch targets. One larger file gets a batch of its own. Review the per-file ledger for exclusions and parse failures.
 
@@ -68,6 +68,7 @@ The plugin never rewrites itself or silently transfers customer or company knowl
 | [Finding history](docs/recurrence.md) | Track new, persisting, absent and reappearing observations while preserving unknowns under incomplete coverage. |
 | [Incremental index](docs/incremental.md) | Reuse file-level syntax on verified bytes. Use `changes` for edited inputs, relinked consumers and affected tests. |
 | [Discovery](packages/discovery/README.md) | JavaScript and TypeScript syntax trees, imports, JSX, CSS tokens, story associations and reverse dependencies. |
+| [Design system](docs/design-system.md), [visual checks](docs/visual.md) and [Storybook automation](docs/story-automation.md) | Trace aliases, component contracts and overrides. Compare keyboard behavior and clipping at multiple widths. Plan, stage and verify supported fixtures. |
 | [Design audit](docs/design-audit.md) | Tokens, scales, duplicated styles, contrast, focus and keyboard signals with file and line references. |
 | [Components](docs/component-reuse.md), [styles](docs/style-reuse.md) and [architecture](docs/architecture-audit.md) | Native controls, competing abstractions, one-off styles, import cycles and shared UI boundaries. |
 | [Project profile](docs/profile.md) | Stack, package roots, backend changes, story links and built index coverage. |
