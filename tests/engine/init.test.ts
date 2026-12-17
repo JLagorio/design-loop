@@ -59,7 +59,7 @@ test('installed init upgrades a two-note checkout into a usable offline baseline
   assert.equal(result.top[0].rule,'design.focus')
   assert.equal(result.saved.report,'.design-loop/reports/baseline.html')
   assert.equal(result.saved.state,'.design-loop/state.sqlite')
-  assert.equal(result.saved.files.length,32+result.areas.length)
+  assert.equal(result.saved.files.length,33+result.areas.length)
   assert.deepEqual(result.saved.preserved.sort(),['DESIGN.md','PRODUCT.md'])
   assert.ok(result.stages.filter((s:any)=>s.state==='pending').length>=2)
   const {report,baseline,graph,profile,backlog,reviewPlan} = result.saved

@@ -2,7 +2,7 @@ import type { Baseline, Category, Finding } from './types.js'
 
 export type RecurrenceState = 'new' | 'persisting' | 'noLongerObserved' | 'reappeared' | 'unknown'
 type Identity = Pick<Finding,'category'|'rule'|'file'>
-type Observation = Identity & {line:number, previousLine?:number, state:RecurrenceState, reason?:string}
+type Observation = Identity & {line:number, previousLine?:number, state:RecurrenceState, reason?:string, observedAgain?:true}
 export type RecurrenceReport = {
   version:1
   digest:string
@@ -95,6 +95,16 @@ export function compareFindings(data:Baseline, files:ReadonlyMap<string,string>,
     for (const site of f.related ?? []) record.related.add(site.file)
   }
 
+  // Preserve positive evidence when broader coverage is unknown. Only a current
+  // observation (not an unavailable prior site) can corroborate the exact same
+  // location on the next distinct scan. This never proves a fix or a return.
+  const observed = new Map<string,number>()
+  const site = (item:Identity,line:number)=>JSON.stringify([item.category,item.rule,item.file,line])
+  for (const item of compatible?.report.items ?? []) {
+    if (item.state==='noLongerObserved' || (item.state==='unknown' && item.previousLine!==undefined)) continue
+    const loc=site(item,item.line)
+    observed.set(loc,(observed.get(loc)??0)+1)
+  }
   const series:Series[] = []
   for (const id of [...new Set([...prior.keys(),...current.keys()])].sort()) {
     const old = prior.get(id), row = current.get(id)
@@ -107,6 +117,13 @@ export function compareFindings(data:Baseline, files:ReadonlyMap<string,string>,
       const item:Observation = {...subject,line,state}
       if (previousLine!==undefined) item.previousLine=previousLine
       if (state==='unknown') item.reason=reason
+      if (state!=='noLongerObserved' && !(state==='unknown' && previousLine!==undefined)) {
+        const loc=site(item,line),remaining=observed.get(loc)??0
+        if (remaining>0) {
+          observed.set(loc,remaining-1)
+          if (state==='unknown') item.observedAgain=true
+        }
+      }
       report.items.push(item)
     }
     const changes = match(old?.active ?? [],active,(line,last)=>add('persisting',line,last))

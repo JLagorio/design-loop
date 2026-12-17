@@ -91,3 +91,5 @@ The independent sample spans **up to 32 files**. Check `reviewSample` in the sav
 ## 5. Return an application-wide result
 
 Lead with version, batches, scanned versus eligible files, omissions and the exact report path when saved. State source-checked, unresolved, pending, stale and invalid area counts against the total. Link the survey index and coverage ledger. Explain the product and compare distinct workflows, including a quieter area where possible. Give up to six diverse priorities with source locations, consequences, counterevidence and the next useful check. Call out any additional severe issue. Include reuse, CSS, architecture, design quality, recurrence and Storybook where relevant. Distinguish static evidence, rendered observations and independent verdicts. Recommend the next investigation and stop before feature work.
+
+Read the local `learning/recommendations.json` projection. Before recommending a change use `reconcile` to check which observations persist, conflict or lack independent support. Never promote a rule on frequency alone.

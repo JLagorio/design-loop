@@ -1,3 +1,4 @@
+import {reconcile} from '../../packages/learning/reconciliation.js'
 import { parseArgs } from 'node:util'
 import pkg from '../../package.json' with {type:'json'}
 import { initialize, describe, initStatus, dispatchInit } from '../../packages/init/index.js'
@@ -34,6 +35,7 @@ const help = `Design Loop ${pkg.version}   ·   node engine.mjs COMMAND [--root 
     [--capture NEW_DIR] [--baseline DIR] [--keyboard] [--journey FILE]
   workflow [--task ID | --input FILE [--write]]  Resume a task or apply one guarded event.
   review [--input FILE] [--write]    Dispatch packets or validate independent results.
+  reconcile [--input FILE] [--write]   Recheck recurring patterns, conflicts and evidence.
   learn  [--input FILE] [--write]    Assess corrections and optionally propose a lesson.
   blind --input FILE [--reveal]      Prepare a masked comparison or score returned ballots.
   status | recall [TERM...]          Recheck current decisions and adopted lessons.
@@ -46,7 +48,7 @@ const flags:Record<string,string[]> = {
   scan:['write'], check:[], design:[], impact:['target'], history:[], drift:[],
   storybook:['target','stage','write','compile','build','ids','widths','capture','axe'],
   browser:['keyboard','journey','build','ids','widths','timeout-ms','axe','capture','baseline','html'],
-  workflow:['task','input','write'],review:['input','write'], learn:['input','write'], blind:['input','reveal'], status:[], recall:[], mcp:[]
+  workflow:['task','input','write'],review:['input','write'], reconcile:['input','write'], learn:['input','write'], blind:['input','reveal'], status:[], recall:[], mcp:[]
 }
 const str = {type:'string'} as const
 const bool = {type:'boolean'} as const
@@ -151,6 +153,7 @@ async function run() {
       if (!result.ok) process.exitCode = 1
       return output(result)
     }
+    case 'reconcile': return output(await reconcile(root,{input:v.input,write:v.write}))
     case 'learn': return output(learn(root,{input:v.input,write:v.write}))
     case 'blind': {
       if (!v.input) throw Error('Provide comparison data with --input')

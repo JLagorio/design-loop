@@ -229,9 +229,32 @@ export class Records {
           'Repeat each trial case in the lesson review')
         expect(this.snapshot(provenance.reviews.map(dep => base + '/reviews/' + dep + '.json')).digest ===
           provenance.reviewDigest, 'Source reviews changed. Re-evaluate the lesson.')
+        this.verifyExperiment(provenance, r.subject, r.reviewers?.map(x => x.reviewer) ?? [r.reviewer], prior)
       }
     }
     return r
+  }
+
+  // Check at dispatch and again at recall, including manually supplied receipts.
+  verifyExperiment(provenance, subject, reviewers, prior) {
+    const batch = this.json(provenance.input)
+    if (batch.version !== 2 && !provenance.experiment) return
+    const trial = batch.trials?.find(t => t.review === provenance.trial)
+    const source = prior.find(r => r.id === provenance.trial)
+    const study = provenance.experiment
+    expect(batch.version === 2 && trial && source && study?.measurement === 'paired-events' &&
+      study.metric === trial.metric && array(trial.cases) && array(study.artifacts),
+      'Bind the measured experiment to its trial')
+    const artifacts = [trial.control, trial.variant, ...trial.cases.map(c => c.fixture)]
+    expect(artifacts.length === study.artifacts.length && artifacts.every(file =>
+      study.artifacts.includes(file) && subject.files.includes(file) && source.subject.files.includes(file)) &&
+      trial.cases.every(c => provenance.caseIds.includes(c.id) &&
+        source.checks.some(check => check.case === c.id && check.evidence === c.evidence)),
+      'Include both versions and all measured fixtures and checks')
+    const participants = new Set(prior.flatMap(r =>
+      [r.author, ...(r.reviewers?.map(x => x.reviewer) ?? [r.reviewer])]).map(clean))
+    expect(reviewers.every(person => !participants.has(clean(person))),
+      'Use a fresh lesson reviewer independent of the sources and trial')
   }
 
   gate(id, chain = []) {

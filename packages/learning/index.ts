@@ -1,11 +1,19 @@
 import { lstatSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { Records } from '../../skills/design-loop/scripts/records.mjs'
+import { measuredBatch } from './experiment.ts'
+import { Records as BaseRecords } from '../../skills/design-loop/scripts/records.mjs'
 import { assess, batches, rank, type Candidate, type Trial } from './evaluate.ts'
 import { ensure, hash, normalized, rows, text, unique } from './validation.ts'
 
 export { blind } from './blind.ts'
 export { evaluate, type Candidate } from './evaluate.ts'
+
+class Records extends BaseRecords {
+  read(relative:string) {
+    ensure(lstatSync(this.path(relative)).nlink===1,'Use single-link learning evidence')
+    return super.read(relative)
+  }
+}
 
 const base = '.design-loop'
 const sources = new Set(['audit', 'verify', 'init', 'refresh', 'prototype'])
@@ -13,6 +21,7 @@ type Group = ReturnType<typeof batches>[number]
 type Check = { case: string, evidence: string, reviewer?: string }
 
 export interface LearningReport {
+  measurement: 'reviewer-judgment'|'paired-events'|'none'
   input: string
   candidates: Candidate[]
   written: string[]
@@ -50,13 +59,20 @@ function verify(db: Records, { notes, experiment: trial }: Group, input: string)
   return record.task as string
 }
 
-function draft(db: Records, { notes, experiment: trial }: Group, input: string, digest: string) {
+function draft(db: Records, { notes, experiment: trial }: Group, input: string, digest: string, paired:boolean) {
   if (!trial) throw Error('Missing trial')
   const { scope, trigger, steps, exception, test, revisit, tags, supersedes } = trial
   const rule = { scope, trigger, steps, exception, test, revisit, tags, supersedes }
   const reviews = [...new Set([...notes.map(n => n.review), trial.review])].sort()
   const reviewDigest = db.snapshot(reviews.map(id => base + '/reviews/' + id + '.json')).digest
+  const experiment=paired ? {
+    measurement:'paired-events' as const, metric:trial.metric,
+    artifacts:[trial.control!,trial.variant!,...trial.cases.map(c=>c.fixture)],
+    cases:trial.cases.map(({id,kind,before,after,gain,guardrailBefore,guardrailAfter})=>
+      ({id,kind,before,after,gain,guardrailBefore,guardrailAfter}))
+  } : undefined
   const provenance = {
+    ...(experiment?{experiment}:{}),
     topic: notes[0].topic, correction: notes[0].correction, observations: notes.map(n => n.id),
     reviews, reviewDigest, trial: trial.review, caseIds: trial.cases.map(c => c.id), input, digest
   }
@@ -72,7 +88,7 @@ function lessonReview(proposal: Proposal, trial: Trial, task: string): Candidate
   return {
     version: 1, id, task, kind: 'lesson', author: trial.author,
     goal: 'Independently reproduce the procedure, scope and exception for ' + proposal.trigger,
-    files: [base + '/knowledge/' + id + '.json', provenance.input],
+    files: [base + '/knowledge/' + id + '.json', provenance.input,...(provenance.experiment?.artifacts ?? [])],
     cases: trial.cases.map(c => ({
       id: c.id,
       expected: 'Replay ' + c.fixture + '. Check ' + trial.metric + ' (' + trial.direction +
@@ -158,11 +174,11 @@ function writeDraft(db: Records, proposal: Proposal, report: LearningReport) {
 }
 
 /** Read only unless explicitly asked for new, unadopted proposals. */
-export function learn(root: string, options: { input?: string, write?: boolean } = {}): LearningReport {
+export function learn(root: string, options: { input?: string, write?: boolean, measuredOnly?:boolean } = {}): LearningReport {
   ensure(lstatSync(root).isDirectory(), 'Choose a project directory without symlinks')
   const db = new Records(root)
   const input = options.input ?? base + '/learning/observations.json'
-  const report: LearningReport = { input, candidates: [], written: [], skipped: [] }
+  const report: LearningReport = { measurement:'none', input, candidates: [], written: [], skipped: [] }
   let snapshot
   try { snapshot = db.snapshot([input]) }
   catch (error) {
@@ -170,7 +186,12 @@ export function learn(root: string, options: { input?: string, write?: boolean }
     report.skipped.push(input)
     return report
   }
-  const groups = batches(db.json(input))
+  const data = db.json(input)
+  if (options.measuredOnly && options.write)
+    ensure(data.version===2,'Use a version 2 measured batch to write through reconcile')
+  const groups = batches(data.version===2 ? measuredBatch(db,input,data) : data)
+  if (groups.some(group=>group.experiment)) report.measurement = data.version===2 ? 'paired-events' : 'reviewer-judgment'
+  db.match(snapshot,'Learning batch')
   if (groups.length) db.ids('knowledge') // Reject linked stores before processing individual candidates.
   for (const group of groups) {
     const candidate = assess(group)
@@ -178,7 +199,7 @@ export function learn(root: string, options: { input?: string, write?: boolean }
     if (candidate.status !== 'review') continue
     try {
       const task = verify(db, group, input)
-      reconcile(db, candidate, draft(db, group, input, snapshot.digest))
+      reconcile(db, candidate, draft(db, group, input, snapshot.digest, report.measurement==='paired-events'))
       if (candidate.proposal && group.experiment)
         candidate.reviewPlan = lessonReview(candidate.proposal, group.experiment, task)
     } catch (error) {

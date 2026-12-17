@@ -34,6 +34,7 @@ function trial(x: Row) {
   unique(cases.map(c => c.fixture), 'fixture')
   return {
     ...scopeOf(x), author: text(x.author, 'author'), reviewer: text(x.reviewer, 'reviewer'), review: slug(x.review),
+    control: typeof x.control==='string'?x.control:undefined, variant:typeof x.variant==='string'?x.variant:undefined,
     metric: text(x.metric, 'metric'), direction, guardrail: text(x.guardrail, 'guardrail'), cases,
     trigger: text(x.trigger, 'trigger'), steps: list(x.steps, 'steps').map(v => text(v, 'step')),
     exception: text(x.exception, 'exception'), test: text(x.test, 'test'), revisit: text(x.revisit, 'revisit'),
@@ -84,6 +85,8 @@ type Proposal = Pick<Trial, 'scope' | 'trigger' | 'steps' | 'exception' | 'test'
   provenance: {
     topic: string, correction: string, observations: string[], reviews: string[],
     trial: string, input: string, digest: string, reviewDigest: string, caseIds: string[]
+    experiment?: {measurement:'paired-events',metric:string,artifacts:string[],
+      cases:Pick<Trial['cases'][number],'id'|'kind'|'before'|'after'|'gain'|'guardrailBefore'|'guardrailAfter'>[]}
   }
 }
 

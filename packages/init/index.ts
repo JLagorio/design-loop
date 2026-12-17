@@ -1,3 +1,4 @@
+import {recommendations} from '../learning/reconciliation.js'
 import { extractSystem, systemMarkdown } from '../design/system.js'
 import { planStories } from '../storybook/index.js'
 import { sourceDelta } from './delta.js'
@@ -158,7 +159,8 @@ export async function initialize(root:string, readOnly = false, onBatch?:ScanOpt
   const previous = await readRecurrence(root)
   const {history,report:changes} = compareFindings(data,sources.files,previous)
   const {revision,delta}=await sourceDelta(root,digest,project.digest,sources,snapshot,breadth.areaByFile,previous?.digest)
-  const result = {...data,delta,indexing:index.stats,workflow,changes,coverage,coverageDetail,areas,top,reviewId:review.id,readOnly}
+  const learning = recommendations(root,data,changes)
+  const result = {...data,learning,delta,indexing:index.stats,workflow,changes,coverage,coverageDetail,areas,top,reviewId:review.id,readOnly}
   const verify = () => {
     if (current(root) !== digest) throw Error('Product changed during init. Retry on a stable revision.')
   }
@@ -172,6 +174,7 @@ export async function initialize(root:string, readOnly = false, onBatch?:ScanOpt
     outputs['reports/current/'+name] = body.replace(/\]\((?=(?:\.\.|areas|audits|backlog|design-system|intelligence|reports|storybook)\/)/g,'](../../')
   }
   Object.assign(outputs,areaNotes(data,snapshot,project,sources.files))
+  outputs['learning/recommendations.json']=JSON.stringify({...learning,digest},null,2)+'\n'
   outputs['design-system/catalog.json']=JSON.stringify({...system,digest},null,2)+'\n'
   outputs['storybook/plan.json']=JSON.stringify({version:1,digest,engine:pkg.version,verification:'not-run',...storyPlan},null,2)+'\n'
   outputs['intelligence/workflow-traces.json'] = JSON.stringify({...workflow,digest},null,2)+'\n'
@@ -216,6 +219,7 @@ export function describe(data:Awaited<ReturnType<typeof initialize>>) {
     'Incremental discovery · '+data.indexing.reused+' reused · '+data.indexing.parsed+' parsed · '+data.indexing.removed+' removed · '+data.indexing.invalid+' invalidated',
     ...(data.delta.mode==='compared' ? ['Last transition · '+data.delta.edited.length+' edited · '+data.delta.added.length+
       ' added · '+data.delta.removed+' left scope · '+data.delta.areas.length+' potentially affected areas · '+data.delta.tests.length+' related tests'] : []),
+    'Learning · '+data.learning.stats.patterns+' patterns · '+data.learning.stats.recurrent+' recurrent · '+data.learning.stats.conflicts+' conflicts · '+data.learning.stats.active+' active lessons',
     'Findings · '+data.changes.mode+' · '+changes.new+' new · '+changes.persisting+' persisting · '+changes.noLongerObserved+' absent · '+changes.reappeared+' reappeared · '+changes.unknown+' unknown',
     'Area sample · '+(data.areas.filter(a=>a.reviewFiles.length).slice(0,12).map(a=>a.id+' ('+a.findings+')').join(', ') || 'No production areas sampled'),
     ...skipped.slice(0,6).map(a=>'Partial · '+a.area+' · '+a.scannedFiles+' of '+a.eligibleFiles+' files'),

@@ -35,7 +35,7 @@ export function Checkout() {
   assert.equal(result.coverageDetail.batches.length,3)
   assert.equal(result.coverageDetail.scannedFiles,3)
   assert.ok(result.coverageDetail.batches.some(b=>b.oversized))
-  assert.equal(result.saved.files.length,32+result.areas.length)
+  assert.equal(result.saved.files.length,33+result.areas.length)
   const survey = JSON.parse(execFileSync(process.execPath,[engine,'survey','--root',app,'--json'],{encoding:'utf8',timeout:30000}))
   assert.equal(survey.state,'current')
   assert.equal(survey.counts.pending,result.areas.length)

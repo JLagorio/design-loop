@@ -104,10 +104,10 @@ function prerequisites(db: Records, plan: Plan) {
   if (needed) requireValue(prior.some(r => needed.includes(r.kind) && (plan.kind === 'lesson' || plan.task === r.task)),
     'Missing prerequisite review for ' + plan.kind)
   if (plan.kind === 'verify') db.verifyCases(prior.filter(r => r.task === plan.task), plan.cases)
-  return { files, latest }
+  return { files, latest, sources: prior }
 }
 
-function checkLesson(db: Records, plan: Plan, subject: Snapshot) {
+function checkLesson(db: Records, plan: Plan, subject: Snapshot, prior: ReturnType<typeof prerequisites>['sources']) {
   const candidate = db.lessonFields({ id: plan.id, kind: plan.kind, subject })
   const { provenance } = candidate
   if (provenance === undefined) return // Legacy lessons have no learning batch.
@@ -121,6 +121,7 @@ function checkLesson(db: Records, plan: Plan, subject: Snapshot) {
     'Include every original trial case in the lesson review')
   const sources = provenance.reviews.map((id: string) => base + '/reviews/' + id + '.json')
   requireValue(db.snapshot(sources).digest === provenance.reviewDigest, 'Source reviews changed. Re-evaluate the lesson.')
+  db.verifyExperiment(provenance, subject, plan.roles.map(role => plan.reviewers[role]), prior)
   for (const id of db.ids('knowledge')) {
     if (id === plan.id || candidate.supersedes?.includes(id)) continue
     let active
@@ -203,7 +204,7 @@ export function coordinate(root: string, options: { input?: string, write?: bool
     const prior = prerequisites(db, plan)
     const work = db.snapshot(plan.files)
     const subject = prior.files.length ? db.snapshot([...plan.files, ...prior.files]) : work
-    if (kind === 'lesson') checkLesson(db, plan, subject)
+    if (kind === 'lesson') checkLesson(db, plan, subject, prior.sources)
     const revision = digest({
       id, task, kind, author, goal, cases, dependsOn, attempt, subject, protocol,
       roles: roles.map(role => [role, reviewers[role], instructions[role]])

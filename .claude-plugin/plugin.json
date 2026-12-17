@@ -1,6 +1,6 @@
 {
   "name": "design-loop",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Explore product workflows, compare design directions and verify implementation against decisions saved in each project.",
   "author": {
     "name": "Design Loop"

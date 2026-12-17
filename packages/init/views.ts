@@ -6,7 +6,7 @@ import type {DatabaseSync} from 'node:sqlite'
 import {viewManifest} from '../store/index.js'
 
 const folders = ['cache','intelligence','design-system','storybook','audits','reviews','decisions','knowledge',
-  'backlog','reports','reports/current','areas']
+  'learning','backlog','reports','reports/current','areas']
 const docs = ['PRODUCT','DESIGN','ARCHITECTURE','DOMAIN','WORKFLOWS','NAVIGATION'].map(n=>n+'.md')
 const required = [...docs,...docs.map(name=>'reports/current/'+name),
   'intelligence/application-graph.json','intelligence/component-registry.json',
@@ -14,7 +14,7 @@ const required = [...docs,...docs.map(name=>'reports/current/'+name),
   'design-system/tokens.json','design-system/components.json','design-system/patterns.json',
   'design-system/catalog.json','design-system/inconsistencies.json','storybook/plan.json','storybook/inventory.json','storybook/coverage.json','storybook/gaps.json',
   'audits/coverage.json','audits/baseline.json','audits/profile.json','reports/baseline.html',
-  'backlog/findings.json','backlog/recurrence.json'
+  'learning/recommendations.json','backlog/findings.json','backlog/recurrence.json'
 ]
 const area = /^areas\/(?!.*--)[a-z0-9][a-z0-9-]{0,51}-[a-f0-9]{12}\.md$/
 const hash = (body:string)=>createHash('sha256').update(body).digest('hex')
