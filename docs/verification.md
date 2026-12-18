@@ -1,4 +1,4 @@
-# Verification report · 2.0.2-rc.1
+# Verification report · 2.0.2
 
 ## Storybook setup
 
@@ -14,7 +14,7 @@ The [setup procedure](storybook-setup.md) was tested in development with a real 
 | Automated checks | On Node 24, 394 tests ran with no skips. The standalone, paired and historical evaluations passed. The bundled example passed its keyboard and accessibility checks. All 14 screenshot comparisons matched and a deliberate change was detected. The successful full-completion regression uses simulated approval and reviewer records with a real build and Chromium. |
 | Installation | A clean Codex profile registered one skill. A loopback fixture with fixed replies received its full body for init, comparison and Storybook setup. A disposable Cerebro upgrade from 2.0.1 preserved owner notes and application files. The engine scanned all 678 eligible files and reused 678 on replay. |
 
-The activation check tests delivery of instructions. The separate agent trials exercise behavior. These runs cannot guarantee that every model will dispatch agents, research every workflow or detect every accessibility issue. Claude Code, Gemini CLI and Antigravity were not requalified for this candidate.
+The activation check tests delivery of instructions. The separate agent trials exercise behavior. These runs cannot guarantee that every model will dispatch agents, research every workflow or detect every accessibility issue. Claude Code, Gemini CLI and Antigravity were not requalified for this release.
 
 ## 2.0.1 record
 
