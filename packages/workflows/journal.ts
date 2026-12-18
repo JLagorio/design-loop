@@ -16,7 +16,7 @@ export const message = (error:unknown) =>
 export class Journal extends Records {
   constructor(root:string) {
     super(root)
-    ensure(root.trim() && resolve(root)===this.root,'Choose the canonical product directory')
+    ensure(root.trim() && lstatSync(resolve(root)).isDirectory(),'Choose the canonical product directory')
   }
   override read(relative:string) {
     ensure(lstatSync(this.path(relative)).nlink===1,'Use separate files without hard links')

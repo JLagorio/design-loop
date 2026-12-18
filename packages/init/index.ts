@@ -6,7 +6,7 @@ import { sourceDelta } from './delta.js'
 import { loadIndex } from '../store/index-cache.js'
 import { createHash } from 'node:crypto'
 import pkg from '../../package.json' with { type:'json' }
-import { policy } from '../core/config.js'
+import { policy, productRoot } from '../core/config.js'
 import { scanProduct, type Snapshot } from '../core/index.js'
 import { example } from '../discovery/examples.js'
 import { resolutionDigest } from '../discovery/resolution.js'
@@ -59,7 +59,10 @@ function current(root:string) {
   const settings = policy(root)
   return fingerprint(settings,scan(root,settings),profile(root,{nodes:[],edges:[]}),resolutionDigest(root))
 }
-export const initStatus = (root:string) => baselineStatus(root,()=>current(root))
+export const initStatus = (root:string) => {
+  const canonical = productRoot(root)
+  return baselineStatus(canonical,()=>current(canonical))
+}
 
 function plan(data:Baseline, breadth:ReturnType<typeof planBreadth>) {
   const id = 'init-' + data.digest.slice(0,20)
@@ -75,6 +78,7 @@ function plan(data:Baseline, breadth:ReturnType<typeof planBreadth>) {
 }
 
 export async function dispatchInit(root:string, author?:string, engineering?:string, design?:string) {
+  root = productRoot(root)
   const status = await initStatus(root)
   if (status.state !== 'current' || !('reviewPlan' in status)) throw Error('Run init on current sources before assigning a review.')
   const template = new Records(root).json(status.reviewPlan)
@@ -83,6 +87,7 @@ export async function dispatchInit(root:string, author?:string, engineering?:str
 }
 
 export async function initialize(root:string, readOnly = false, onBatch?:ScanOptions['onBatch']) {
+  root = productRoot(root)
   const settings = policy(root)
   const sources = scan(root,{...settings,onBatch})
   if (!readOnly) {

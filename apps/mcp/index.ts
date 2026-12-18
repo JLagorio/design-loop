@@ -73,8 +73,9 @@ async function* frames() {
 export async function serve(root: string, execute: Execute): Promise<void> {
   const path = resolve(root)
   const initial = lstatSync(path)
-  if (!root.trim() || !initial.isDirectory() || realpathSync(path) !== path)
+  if (!root.trim() || !initial.isDirectory())
     throw Error('Choose a canonical product directory')
+  const canonical = realpathSync(path)
   let phase: 'new' | 'negotiated' | 'ready' = 'new'
   const calls: number[] = []
 
@@ -140,7 +141,7 @@ export async function serve(root: string, execute: Execute): Promise<void> {
     calls.push(now)
     try {
       const current = lstatSync(path)
-      if (current.dev !== initial.dev || current.ino !== initial.ino || realpathSync(path) !== path)
+      if (!current.isDirectory() || current.dev !== initial.dev || current.ino !== initial.ino || realpathSync(path) !== canonical)
         return content('The product directory changed. Reconnect to select it again.', true)
       const text = JSON.stringify(await execute(name, args))
       if (text === undefined || Buffer.byteLength(text) > maxBytes)

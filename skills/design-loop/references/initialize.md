@@ -62,7 +62,7 @@ node "$SKILL/scripts/engine.mjs" survey --root "$PRODUCT" --json
 
 Check that `state` is `current` and the digest matches this run. Treat `remaining` as the queue. Check pending, invalid, stale and unresolved areas. Correct only your own work. Do not treat an unavailable baseline or empty totals as success. Reopen cited sources before relying on earlier accounts.
 
-Write survey Markdown under `knowledge/`. Use the returned `path` and `key` exactly. A task page can cover related areas with separate sections, including the area whose key names the page. Use one current section per area. Start with an optional single title and follow the [survey format](../../../docs/survey.md). In each section write one named bullet per line.
+Write survey Markdown under `knowledge/`. Use the returned `path` and `key` exactly. A task page can cover related areas with separate sections, including the area whose key names the page. Use one current section per area. Start with an optional single title and follow the bullet format below. In each section write one named bullet per line.
 
 - Begin with `## Area <key>`, then `- Baseline <full digest>` and `- State source-checked`.
 - Write a specific `- Task`, `- Behavior`, `- Consequence` and `- Risk` including a failure or recovery path. Use distinct observations for each area.

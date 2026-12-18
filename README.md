@@ -1,6 +1,6 @@
 # Design Loop
 
-**2.0.3 · Product discovery, design decisions and frontend audits for Codex, Claude Code, Gemini CLI and Antigravity.**
+**3.0.0 · Product discovery, shared-state design trials, rationale memory and frontend audits for Codex, Claude Code, Gemini CLI, Cursor and Antigravity.**
 
 Install once in your coding client. Open an application and tag Design Loop with your request. For a full product survey, run **Design Loop init**. The bundled engine inspects the selected checkout, generates an offline report with source locations and prepares a review plan. The agent checks the most consequential assumptions with you, compares workflows and design alternatives, and challenges its recommendation with separate reviewers. A feature deep dive is a separate request. Existing application code and owner notes stay in place.
 

@@ -8,3 +8,6 @@ node_modules/
 storybook-static/
 .cache/
 *.log
+docs/repos/
+docs/Design-Loop-Platform-Vision.docx
+results.tsv

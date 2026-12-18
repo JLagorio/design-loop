@@ -1,4 +1,6 @@
 import {partner,partnerSummary} from '../../packages/partner/index.js'
+import {decisionsCommand} from '../../packages/partner/decisions.js'
+import {buildTrial} from '../../packages/partner/trial.js'
 import {finish} from '../../packages/init/finish.js'
 import {doctor} from '../../packages/core/doctor.js'
 import {reconcile} from '../../packages/learning/reconciliation.js'
@@ -24,6 +26,10 @@ const help = `Design Loop ${pkg.version}   ·   node engine.mjs COMMAND [--root 
   init [--read-only]          Map the full application. Save notes, registries, coverage, backlog and an offline report.
   partner [--next N] [--input FILE | --target ID] [--write]
     Inspect product priorities, record a decision or produce an interactive trial.
+  decisions [--query TERM,TERM] [--target FILE] [--context TERM,TERM] [--input FILE] [--write]
+    List, evaluate (Reuse/Challenge/Revisit) or record rationale-first decisions.
+  trial [--input FILE] [--out FILE] [--storybook DIR] [--write]
+    Generate a 4-layout, project-token-aware, shared-state messy-data interactive trial.
   changes                     Inspect the last change and affected consumers and tests.
   finish [--write] [--require-complete]    Check the product investigation and optionally save the report.
   doctor [--self-test]        Check local setup and optionally exercise a disposable product.
@@ -55,7 +61,7 @@ const help = `Design Loop ${pkg.version}   ·   node engine.mjs COMMAND [--root 
 Paths other than --root are relative to the selected product. No install or project build is performed.`
 
 const flags:Record<string,string[]> = {
-  partner:['input','write','target','next'], finish:['write','require-complete'], doctor:['self-test'], init:['read-only'], audit:[], survey:['next'], changes:[], 'init-review':['author','engineering','design'],
+  partner:['input','write','target','next'], decisions:['query','target','context','input','write'], trial:['input','out','storybook','write'], finish:['write','require-complete'], doctor:['self-test'], init:['read-only'], audit:[], survey:['next'], changes:[], 'init-review':['author','engineering','design'],
   scan:['write'], check:[], design:[], impact:['target'], peers:['target'], history:[], drift:[],
   storybook:['setup','input','require-complete','target','stage','write','compile','build','ids','widths','capture','axe'],
   browser:['keyboard','journey','build','ids','widths','timeout-ms','axe','capture','baseline','html'],
@@ -64,7 +70,8 @@ const flags:Record<string,string[]> = {
 const str = {type:'string'} as const
 const bool = {type:'boolean'} as const
 const options = {setup:bool,'require-complete':bool,'self-test':bool,'read-only':bool,author:str,engineering:str,design:str,root:str,json:bool,write:bool,target:str,build:str,ids:str,widths:str,'timeout-ms':str,axe:bool,
-  next:str,task:str,stage:bool,compile:bool,keyboard:bool,journey:str,capture:str,baseline:str,html:str,input:str,reveal:bool}
+  next:str,task:str,stage:bool,compile:bool,keyboard:bool,journey:str,capture:str,baseline:str,html:str,input:str,reveal:bool,
+  query:str,context:str,out:str,storybook:str}
 
 function parse(args:string[]) {
   const {values,positionals,tokens} = parseArgs({args,options,allowPositionals:true,tokens:true})
@@ -115,6 +122,8 @@ async function run() {
       return output(result,describePeers(result))
     }
     case 'partner': return output(await partner(root,v))
+    case 'decisions': return output(decisionsCommand(root,{input:v.input,write:v.write,query:v.query,target:v.target,context:v.context}))
+    case 'trial': return output(buildTrial(root,{input:v.input,out:v.out,storybook:v.storybook,write:v.write}))
     case 'finish': {
       const result=await finish(root,{write:v.write})
       if (v['require-complete'] && !result.ok) process.exitCode=1

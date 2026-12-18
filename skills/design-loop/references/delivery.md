@@ -11,7 +11,7 @@ Map each acceptance scenario to its entry point, state owner, actual data bounda
 ## Implement in increments
 
 1. Reproduce the current behavior with safe fixtures. Where practical, introduce a focused regression test and observe the expected failure. Distinguish an environment failure from the intended behavior change.
-2. Build one path from trigger through the real application to an observable result. Use project conventions and existing dependencies. Preserve unrelated edits, accepted baselines and integration contracts.
+2. Before editing UI components or stylesheets, apply [craft floor](craft-floor.md) (`guide.mjs --phase craft`) and build one path from trigger through the real application to an observable result. Use project conventions, tokens, and existing peer controls. Preserve unrelated edits, accepted baselines, keyboard shortcuts, and integration contracts.
 3. Add relevant edge cases. Check cancellation, concurrent changes, duplicate submission, delayed responses and recovery from a failed write. A success indicator must agree with the actual result.
 4. For shared UI components, expose meaningful states and interaction checks using [Storybook](storybook.md) or the host gallery where applicable. Exercise the integrated app separately. Keep demo and test fixtures out of production behavior.
 5. Run targeted checks after each change. Review the full diff for unintended scope, run broader relevant checks and retain actual outcomes. Record the changed paths, revision, fixture setup and reset, real versus simulated boundaries, failures and unrun checks. Do not deploy or publish as part of verification.
@@ -37,4 +37,4 @@ For visual regression, match fixture, selection, viewport, scale, fonts, theme, 
 
 Retain each failing reproduction. For an implementation defect, change one cause. For a disputed requirement or design, return to the owner. For a test defect, document why the check missed the contract before changing it. For each revision, repeat the failing case, primary scenario and nearest affected neighbor, then obtain fresh independent verification of the changed scope. After two unsuccessful repair attempts on one issue, stop and present the smallest reproduction and unresolved question.
 
-Report the exact build, affected scenarios, coverage, independent verdicts, evidence locations, remaining risks and next decision. Distinguish observed results from assumptions. Never convert a missing or blocked check into a pass. Send verified findings and any candidate reusable procedure to [learning](learning.md).
+Report the exact build, affected scenarios, coverage, independent verdicts, evidence locations, remaining risks and next decision. Distinguish observed results from assumptions. Never convert a missing or blocked check into a pass. Graduate durable code, regression tests, and rationale-first decisions via [compounding](compound.md) and [learning](learning.md).

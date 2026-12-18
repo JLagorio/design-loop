@@ -14,10 +14,11 @@ type Policy = {
 const validate = new Ajv({strict:true, ownProperties:true}).compile<Policy>(schema)
 
 export function productRoot(input: string) {
-  const path = resolve(input)
-  if (!input.trim() || !lstatSync(path).isDirectory() || realpathSync(path) !== path)
+  if (!input.trim()) throw Error('Choose a canonical product directory without links')
+  const resolved = resolve(input)
+  if (!lstatSync(resolved).isDirectory())
     throw Error('Choose a canonical product directory without links')
-  return path
+  return realpathSync(resolved)
 }
 
 export function policy(root: string) {

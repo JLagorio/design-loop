@@ -5,13 +5,14 @@ import {read} from '../init/survey.js'
 import type {Baseline} from '../init/types.js'
 import {viewManifest} from '../store/index.js'
 import {critique} from './critique.js'
+import {listDecisions} from './decisions.js'
 import {discover} from './discovery.js'
 import {alternatives,prototype} from './explore.js'
 import {scoreForecasts} from './forecast.js'
 import {journal} from './journal.js'
 import {recommend,workflowKey} from './learning.js'
 import type {Entry,Opportunity} from './types.js'
-import {analyze} from './workflows.js'
+import {analyze,detectWorkShapes} from './workflows.js'
 
 const hash=(bytes:string|Buffer)=>createHash('sha256').update(bytes).digest('hex')
 
@@ -35,16 +36,17 @@ export function plan(baseline:Baseline,entries:Entry[]) {
   const facts=entries.filter(e=>e.event.kind!=='forecast'&&e.event.kind!=='selection')
   const review=critique({revision:baseline.digest,entries:facts,questions:discovery.questions,opportunities:active,recommendations})
   const stale=new Set([...review.staleReviews,...entries.filter(e=>!e.current).map(e=>e.id)])
-  return {...discovery,accuracy:scoreForecasts(entries,review.subject),opportunities,review,revision:baseline.digest,
-    counts:{open:active.length,total:opportunities.length,questions:discovery.questions.length,
+  const workShapes=detectWorkShapes(baseline.workflow?.traces??[])
+  return {...discovery,accuracy:scoreForecasts(entries,review.subject),opportunities,workShapes,review,revision:baseline.digest,
+    counts:{open:active.length,total:opportunities.length,questions:discovery.questions.length,workShapes:workShapes.length,
       changed:active.filter(o=>o.decision.learning.changed).length,stale:stale.size}}
 }
 
 // Recompute on warm, cold and read-only runs. Owner feedback never enters the source cache.
 export function partnerSummary(root:string,baseline:Baseline) {
   const memory=journal(root,baseline.digest)
-  const {strategy,questions,opportunities,review,counts,revision,accuracy}=plan(baseline,memory.active())
-  return {revision,head:memory.head,accuracy:{overall:accuracy.overall,unseen:accuracy.unseen,pending:accuracy.pending},strategy,questions:questions.slice(0,3),review,counts,
+  const {strategy,questions,opportunities,workShapes,review,counts,revision,accuracy}=plan(baseline,memory.active())
+  return {revision,head:memory.head,accuracy:{overall:accuracy.overall,unseen:accuracy.unseen,pending:accuracy.pending},strategy,questions:questions.slice(0,3),workShapes:workShapes.slice(0,3),review,counts,
     priorities:opportunities.slice(0,Math.min(3,counts.open)).map(o=>({
       id:o.id,title:o.title,state:o.state,hypothesis:o.hypothesis,metric:o.metric,reason:o.reason,evidence:o.evidence,
       recommendation:o.options.find(opt=>opt.id===o.decision.recommended)?.title??null,
@@ -109,6 +111,8 @@ export async function partner(root:string,options:{input?:string,write?:boolean,
   }
   const expired=new Set(result.review.staleReviews)
   const history=memory.entries.map(e=>expired.has(e.id)?{...e,current:false}:e)
+  const rationaleDecisions=listDecisions(root)
   return {...result,opportunities:result.opportunities.slice(0,limit),questions:result.questions.slice(0,limit),
+    rationaleDecisions:{active:rationaleDecisions.active,stale:rationaleDecisions.stale},
     head:memory.head,written,preview:!!pending&&!write,entries:history,active:entries.map(e=>e.id)}
 }

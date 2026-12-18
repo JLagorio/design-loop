@@ -10,6 +10,7 @@ import {analyzeComponents} from './components.js'
 import {analyzeStyles} from './styles.js'
 import {pickerPeers} from './picker-peers.js'
 import {stylePeers} from './style-peers.js'
+import {workflowPeers} from './workflow-peers.js'
 import type {Peer,Site} from './peer-types.js'
 
 function packageOf(file:string,owners:Set<string>) {
@@ -70,7 +71,7 @@ export function peers(root:string,path:string) {
   const targets=new Set([target])
   for (const edge of local.edges)
     if (edge.from===target && edge.kind==='imports' && edge.to.endsWith('.css') && files.has(edge.to)) targets.add(edge.to)
-  const findings=[...pickerPeers(files,target),...stylePeers(files,target),...sameStyles(files,targets,limits)]
+  const findings=[...pickerPeers(files,target),...stylePeers(files,target),...workflowPeers(files,target),...sameStyles(files,targets,limits)]
   for (const f of [...styles.findings,...components.findings]) {
     // The general audit's literal signature ignores control roles. Leave
     // comparisons between native controls to the stricter role-aware matcher.

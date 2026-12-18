@@ -391,3 +391,87 @@ export function analyze(baseline:Baseline,entries:Entry[]):Lead[] {
   }
   return [...items.values()].sort((a,b)=>b.score-a.score || compare(a.workflow,b.workflow) || compare(a.id,b.id))
 }
+
+export type WorkShapePair = {
+  id: string
+  columnSite: Site
+  rowSite: Site
+  columnLabel: string
+  rowLabel: string
+  question: string
+  explanation: string
+}
+
+const SHAPE_STOP = new Set([
+  'detail', 'details', 'assessment', 'summary', 'signoff', 'checklist', 'queue', 'matrix',
+  'table', 'grid', 'overview', 'list', 'across', 'item', 'record', 'page', 'view', 'screen', 'panel'
+])
+
+function shapeNouns(trace: WorkflowTrace) {
+  const tokens = [
+    ...relevantWords(fileLabel(trace.file)),
+    ...relevantWords(screenLabel(trace)),
+    ...trace.components.flatMap(c => relevantWords(words(c.name)))
+  ]
+  return new Set(tokens.filter(t => t.length >= 4 && !SHAPE_STOP.has(t)))
+}
+
+export function detectWorkShapes(traces: WorkflowTrace[]): WorkShapePair[] {
+  const sorted = [...traces].sort(bySite)
+  const classified: { trace: WorkflowTrace; shape: 'column' | 'row'; nouns: Set<string>; comps: Set<string>; writes: Set<string> }[] = []
+
+  for (const trace of sorted) {
+    const labelText = trace.file + ' ' + trace.screens.join(' ')
+    const isRow = /(?:Queue|Matrix|Table|Grid|Overview|List|Across)\b/i.test(labelText)
+    const isColName = /(?:Detail|Summary|Signoff|Checklist)\b/i.test(labelText)
+    const sectionComps = trace.components.filter(c => /(?:Section|Checklist|Signoff|Controls)$/i.test(c.name)).length
+    const isCol = isColName || (sectionComps >= 2 && !isRow)
+    if (isCol && !isRow) {
+      classified.push({
+        trace,
+        shape: 'column',
+        nouns: shapeNouns(trace),
+        comps: new Set(trace.components.map(c => c.file)),
+        writes: new Set(trace.writes.map(w => w.kind))
+      })
+    } else if (isRow && !isColName) {
+      classified.push({
+        trace,
+        shape: 'row',
+        nouns: shapeNouns(trace),
+        comps: new Set(trace.components.map(c => c.file)),
+        writes: new Set(trace.writes.map(w => w.kind))
+      })
+    }
+  }
+
+  const columns = classified.filter(c => c.shape === 'column')
+  const rows = classified.filter(c => c.shape === 'row')
+  const pairs: WorkShapePair[] = []
+  const seen = new Set<string>()
+
+  for (const col of columns) {
+    for (const row of rows) {
+      const sharedNoun = [...col.nouns].some(n => row.nouns.has(n))
+      const sharedComp = [...col.comps].some(c => row.comps.has(c))
+      const sharedWrite = [...col.writes].some(w => row.writes.has(w))
+      if (!sharedNoun && !sharedComp && !sharedWrite) continue
+      const key = col.trace.file + '\0' + row.trace.file
+      if (seen.has(key)) continue
+      seen.add(key)
+      const columnLabel = screenLabel(col.trace)
+      const rowLabel = screenLabel(row.trace)
+      pairs.push({
+        id: 'shape-' + createHash('sha256').update(JSON.stringify([col.trace.file, row.trace.file])).digest('hex').slice(0, 12),
+        columnSite: { file: col.trace.file, line: col.trace.line },
+        rowSite: { file: row.trace.file, line: row.trace.line },
+        columnLabel,
+        rowLabel,
+        question: `Two people touch the same records in opposite directions (${columnLabel} finishes one record down the column; ${rowLabel} audits one requirement across rows). Which role works more often vs. handles exceptions, and do changes stay in sync?`,
+        explanation: `${columnLabel} and ${rowLabel} pivot the same underlying records on column vs. row. Check whether updates or exceptions recorded in one view remain immediately visible in the other.`
+      })
+    }
+  }
+
+  return pairs.sort((a, b) => compare(a.columnSite.file, b.columnSite.file) || compare(a.rowSite.file, b.rowSite.file))
+}

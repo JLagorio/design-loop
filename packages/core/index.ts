@@ -66,8 +66,13 @@ export async function query(root: string, tool: string, args: Record<string, unk
         findings:findings.slice(0,50).map(({rule,severity,file,line}) => ({rule,severity,file,line}))}
     }
     case 'recall': {
-      const {matches, excluded, more} = new Records(root).recall(args.terms as string[])
-      return {matches:matches.map(({id,score}) => ({id,score})), excluded:excluded.length, more}
+      const {matches, decisions, excluded, more} = new Records(root).recall(args.terms as string[])
+      return {
+        matches: matches.map(({id,score}) => ({id,score})),
+        decisions: decisions.map(({id,workflow,stance,fresh,choice,why}) => ({id,workflow,stance,fresh,choice,why})),
+        excluded: excluded.length,
+        more
+      }
     }
     case 'status': {
       const {reviews, dispatch} = new Records(root).status()
