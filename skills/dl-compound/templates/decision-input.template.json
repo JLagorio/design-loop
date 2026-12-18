@@ -34,3 +34,4 @@
   "tradeoff": "Row-only specialist needs clear stale/updated indicator on detail screen.",
   "verify": "Open #6 filtered, Escape close, verify filter persists for #7."
 }
+

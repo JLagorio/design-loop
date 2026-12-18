@@ -24,3 +24,4 @@ Never ambush owners with exhaustive 30-question onboarding forms on day one, and
 | 1 · Onboarding & Work Shapes | [onboarding-synthesis.md](references/onboarding-synthesis.md) | Surfacing `workShapes`, presenting 1 high-leverage decision, `init-review`, and `finish` |
 
 Shared engine scripts live in the bundle's `engine.mjs` (`init`, `survey`, `partner`, `init-review`, `finish`).
+

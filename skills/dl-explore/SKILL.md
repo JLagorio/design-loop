@@ -29,3 +29,4 @@ Read only the reference named for your current step—never dump every playbook 
 | 4 · Claim Verification | [claim-verification.md](references/claim-verification.md) | Fresh-context verification (`confirmed file:line \| refuted \| unverifiable`) during user think-time |
 
 Helper assets: [templates/specialist-brief.md](templates/specialist-brief.md) and `scripts/explore-context.mjs`.
+

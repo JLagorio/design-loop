@@ -24,3 +24,4 @@ When dispatched on one of the three `storybook --setup` discovery packets (`foun
 | 1 · Messy States & Playgrounds | [trial-playgrounds.md](references/trial-playgrounds.md) | Promoting 4-layout shared-state trials (`engine.mjs trial --storybook`) & CSP/runtime checks |
 
 Use the installed `engine.mjs storybook` and `engine.mjs trial` commands safely (run `--compile` only on trusted approved checkouts).
+

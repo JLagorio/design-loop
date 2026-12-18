@@ -25,3 +25,4 @@ When dispatched as an independent blind reviewer (`templates/blind-reviewer-prom
 | 2 · Browser, Axe & Condition Waiting | [visual-and-browser-harness.md](references/visual-and-browser-harness.md) | `engine.mjs browser` (`375px` & `1280px`), condition-based Playwright waits, baseline diffs |
 
 Templates & Script: [blind-reviewer-prompt.md](templates/blind-reviewer-prompt.md) and `scripts/review-packet.mjs`.
+

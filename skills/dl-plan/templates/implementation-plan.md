@@ -48,3 +48,4 @@ decisions_carried: [<decision-id>]
 - Existing `impact` consumers break without wider API migration.
 - Concurrent collaborator lock cannot be verified cleanly against backend endpoint.
 ```
+

@@ -35,3 +35,4 @@ Never let a sound workflow lose user trust through sloppy visual execution, brok
 | Full UX critique | [critique-rubric.md](references/critique-rubric.md) | Structured heuristic review scoring severity without invented math |
 
 Helper script: `scripts/craft-audit.mjs` (runs `engine.mjs design` + `peers --target`).
+

@@ -58,3 +58,4 @@ console.log(JSON.stringify({
 if (report?.ok === false && report?.state !== 'pending') {
   process.exitCode = 1
 }
+

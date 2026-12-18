@@ -67,3 +67,4 @@ console.log(JSON.stringify({
   projectTokensDetected: projectTokensCount,
   trial: built ?? { preview: true, items: spec.items.length, activeId: spec.activeId }
 }, null, 2))
+

@@ -25,3 +25,4 @@ Planning transforms product choices (`dl-explore` / `dl-trial`) into an executab
 | 2 · Plan Contract & Challenge | [plan-review-gate.md](references/plan-review-gate.md) | Fresh-context challenge before delivery checking omitted callers, `filter-reset-on-close`, and weak assertions |
 
 Plan contract template: [templates/implementation-plan.md](templates/implementation-plan.md).
+

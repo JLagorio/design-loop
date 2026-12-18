@@ -32,3 +32,4 @@ Design Loop transfers durable rationale starting from **1 recorded decision** (`
 - Agent recommendations ("We could use Split View") until the owner explicitly confirms them or picks them in a `dl-trial` review.
 - Tentative hunches followed immediately by "what do you think?" questions.
 - Mocked trial fixtures or synthetic data strings inside `engine.mjs trial` HTML reports.
+

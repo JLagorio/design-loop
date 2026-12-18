@@ -31,3 +31,4 @@ Every verified session should leave future conversations smarter—without bloat
 | 1 · Decision Hygiene & Refresh | [refresh-and-hygiene.md](references/refresh-and-hygiene.md) | Auditing `Reuse / Challenge / Revisit`, resolving drifted line hashes, `supersedes` retirement |
 
 Templates & Script: [templates/decision-input.template.json](templates/decision-input.template.json) and `scripts/compound-health.mjs`.
+

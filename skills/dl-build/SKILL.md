@@ -40,3 +40,4 @@ digraph per_task_loop {
 | 2 · Anti-Rationalization | [bulletproofing.md](references/bulletproofing.md) | Thought-vs-reality counters for skipped tests, dropped filters, and craft shortcuts |
 
 Templates & Script: [implementer-prompt.md](templates/implementer-prompt.md), [task-reviewer-prompt.md](templates/task-reviewer-prompt.md), `scripts/dl-workspace.mjs`.
+

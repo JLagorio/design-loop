@@ -41,3 +41,4 @@ If the plan premise breaks, two repair attempts fail, or `impact` consumers conf
 - Rulings Made (if minor ambiguity resolved): <what — why — cost if wrong>
 - Craft Audit Result: <ok + counts>
 ```
+

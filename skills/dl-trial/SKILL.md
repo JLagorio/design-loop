@@ -30,3 +30,4 @@ When dispatched as an isolated bake-off candidate or judge, execute only your as
 | 3 · Decision Capsule & Write-Back | [capsule-and-writeback.md](references/capsule-and-writeback.md) | Updating `.design-loop/workspaces/<slug>/decisions.md` and handoff to `dl-plan` |
 
 Helper assets: [templates/trial-spec.template.json](templates/trial-spec.template.json) and `scripts/make-trial-spec.mjs`.
+
