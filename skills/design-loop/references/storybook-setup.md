@@ -16,7 +16,7 @@ node "$SKILL/scripts/engine.mjs" storybook --setup --root "$PRODUCT"
 - **Coverage** traces shared components and feature patterns to their consumers. Look beyond exported primitives. Include composite actions, overlays, lists, forms, risky flows and manually authored states.
 - **Interaction** compares alternate implementations and tests for inconsistent keyboard behavior, focus, semantics, feedback, destructive actions, accessibility and recovery.
 
-Meanwhile check the current workflow board, prior approved decisions, relevant docs and actual consumer paths. Read [execution](execution.md) before persistent work and [Storybook](storybook.md) for inventory and verification. Check `setup.counts`, `setup.patterns`, `setup.batches` and scan limits. Do not treat static alerts as established defects. If the command fails, diagnose the error and continue manual investigation. Never silently fall back to a starter gallery.
+Use [peer discovery](peers.md) on each distinct interaction or visual pattern as its batch comes up. Meanwhile check the current workflow board, prior approved decisions, relevant docs and actual consumer paths. Read [execution](execution.md) before persistent work and [Storybook](storybook.md) for inventory and verification. Check `setup.counts`, `setup.patterns`, `setup.batches` and scan limits. Do not treat static alerts as established defects. If the command fails, diagnose the error and continue manual investigation. Never silently fall back to a starter gallery.
 
 ## 2. Bring decisions to the owner throughout
 

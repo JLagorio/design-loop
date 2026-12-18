@@ -1,6 +1,10 @@
-# Verification report · 2.0.2
+# Verification report · 2.0.3-rc.1
 
-## Storybook setup
+The local [peer discovery preview](peer-discovery.md) passed 418 tests with no skips on Node 24, including the supported browser fixtures. The standalone, paired and historical evaluations also passed. A temporary Codex profile registered one skill, loaded the full guide and matched the shared control in the installed-engine test. A disposable Cerebro upgrade from 2.0.2 scanned 678 eligible files and preserved the product files. The paired planning probes and their limitations are described in the linked guide.
+
+## 2.0.2 release
+
+### Storybook setup
 
 The [setup procedure](storybook-setup.md) was tested in development with a real host agent, a disposable React gallery and a separate Cerebro source export. The owner answers in the gallery trial were simulated. The two independent reviewers ran the application and gallery themselves. No application changes from these trials ship in the plugin.
 

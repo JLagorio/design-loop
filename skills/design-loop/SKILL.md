@@ -36,7 +36,7 @@ For **product init** use the process below. For audit, refresh, design explorati
 ## Work through the request
 
 - Check relevant product docs, owner notes, current reports, decisions and applicable lessons. Verify freshness with the [installed engine](references/runtime.md) where permitted. See [continuity](references/continuity.md) for prior work and [learning](references/learning.md) for recall. Use only explicitly scoped feature notes. Work from sources if no baseline exists.
-- For substantial work briefly tell the owner what you will investigate. Trace an actual task, check the strongest contrary case and inspect evidence for each side before synthesizing. A plausible first idea, a search result or a printed procedure is insufficient. Keep checking while a reachable fact could change the direction.
+- For substantial work name the investigation and dispatch parallel checks early. For UI work follow [peer discovery](references/peers.md) even without an audit request. Run `peers --target`, check other implementations and one-off styles, try to break the first plan and revise it. Surface consequential findings while working. Check until no reachable fact changes the direction.
 - Surface **one consequential decision at a time**, grounded in what you found and what the answer changes. Never ask about a fact you can check or a choice already made. Continue independent work. Carry answers forward, revise affected conclusions and finish every requested outcome. Keep clear tasks direct. Never pad the work to fill time.
 - Follow [independent verification](references/verification.md) for each deliverable. Keep a read-only discussion in chat. Disclose missing evidence and separate your own check from a fresh review.
 

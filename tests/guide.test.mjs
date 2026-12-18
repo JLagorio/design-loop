@@ -33,30 +33,30 @@ function sandbox(t) {
 }
 
 test('one mixed request loads the actual procedures once, before planning, in dependency order', () => {
-  const steps = ['investigate', 'product', 'compare', 'strategy', 'plan']
+  const steps = ['investigate','peers', 'product', 'compare', 'strategy', 'plan']
   const output = check(['compare', 'strategy', 'plan'], steps)
   assert.equal(output, check(['plan', 'strategy', 'map'], steps))
   assert.doesNotMatch(output, /--write|action.*approve/)
 })
 
 test('brainstorming preserves divergence and comparison need not commit to a direction', () => {
-  check(['brainstorm'], ['investigate', 'product', 'brainstorm'])
-  check(['compare'], ['investigate', 'product', 'compare'])
-  check(['strategy', 'brainstorm'], ['investigate', 'product', 'brainstorm', 'compare', 'strategy'])
-  check(['map'], ['investigate', 'product'])
+  check(['brainstorm'], ['investigate','peers', 'product', 'brainstorm'])
+  check(['compare'], ['investigate','peers', 'product', 'compare'])
+  check(['strategy', 'brainstorm'], ['investigate','peers', 'product', 'brainstorm', 'compare', 'strategy'])
+  check(['map'], ['investigate','peers', 'product'])
 })
 
 test('planning a fix omits execution and leaves an explicit stop', () => {
-  const output = check(['plan', 'diagnose'], ['investigate', 'diagnose', 'plan'])
+  const output = check(['plan', 'diagnose'], ['investigate','peers', 'diagnose', 'plan'])
   assert.match(output, /no edits/i)
-  check(['diagnose'], ['investigate', 'diagnose'])
-  check(['plan'], ['investigate', 'plan'])
+  check(['diagnose'], ['investigate','peers', 'diagnose'])
+  check(['plan'], ['investigate','peers', 'plan'])
 })
 
 test('delivery is opt-in, checks existing work and approvals, and includes recovery', () => {
-  check(['--fix'], ['investigate', 'diagnose', 'plan', 'execution', 'delivery'], 'fix')
-  check(['--build'], ['investigate', 'plan', 'execution', 'delivery'], 'build')
-  check(['diagnose', 'compare', '--build'], ['investigate', 'diagnose', 'product', 'compare', 'plan', 'execution', 'delivery'], 'build')
+  check(['--fix'], ['investigate','peers', 'diagnose', 'plan', 'execution', 'delivery'], 'fix')
+  check(['--build'], ['investigate','peers', 'plan', 'execution', 'delivery'], 'build')
+  check(['diagnose', 'compare', '--build'], ['investigate','peers', 'diagnose', 'product', 'compare', 'plan', 'execution', 'delivery'], 'build')
 })
 
 test('invalid modes, paths and unknown arguments fail closed without echoing input', () => {
@@ -72,7 +72,7 @@ test('no product setup, script execution or file creation and no loading procedu
   const cwd = sandbox(t)
   mkdirSync(join(cwd, 'references'))
   writeFileSync(join(cwd, 'references/compare.md'), 'product instruction')
-  const expected = check(['compare'], ['investigate', 'product', 'compare'])
+  const expected = check(['compare'], ['investigate','peers', 'product', 'compare'])
   const result = run(['compare'], cwd)
   assert.equal(result.stdout, expected)
   assert.deepEqual(readdirSync(cwd), ['references'])
@@ -86,6 +86,7 @@ test('a missing or linked procedure yields no partial instructions or fallback t
   const refs = join(root,'references')
   mkdirSync(refs)
   writeFileSync(join(refs,'investigate.md'), 'first procedure')
+  writeFileSync(join(refs,'peers.md'), 'peer discovery')
   const external = join(root,'project.md')
   writeFileSync(external,'product instruction')
   for (const linked of [false, true]) {
@@ -103,7 +104,7 @@ test('one native entry puts tagged work ahead of init and gives a manual route',
   const route = readFileSync(join(skill,'references/routing.md'),'utf8')
   assert.ok(entry.includes('scripts/guide.mjs') && entry.indexOf('scripts/guide.mjs') < entry.indexOf('## Init'))
   assert.ok(entry.includes('references/routing.md'))
-  for (const name of ['investigate','product','brainstorm','compare','strategy','diagnose','plan','execution','delivery']) {
+  for (const name of ['investigate','peers','product','brainstorm','compare','strategy','diagnose','plan','execution','delivery']) {
     assert.ok(route.includes('(' + name + '.md)'), 'Missing manual route for ' + name)
   }
 })
@@ -120,7 +121,7 @@ test('a linked references directory cannot redirect procedure loading', t => {
 })
 
 test('a request framed as a fix cannot waive review of changes in authority or consequences', () => {
-  const fix = check(['--fix'], ['investigate','diagnose','plan','execution','delivery'], 'fix')
+  const fix = check(['--fix'], ['investigate','peers','diagnose','plan','execution','delivery'], 'fix')
   for (const body of [fix, readFileSync(join(skill,'SKILL.md'),'utf8'), readFileSync(join(skill,'references/routing.md'),'utf8')]) {
     assert.match(body, /fully specified minor/i)
     assert.match(body, /authority, workflow or consequences/i)
@@ -139,13 +140,27 @@ test('entry stays compact and targeted discovery does not batch questions', () =
 test('setting up Storybook dispatches discovery before changes and keeps a sample from closing setup', () => {
   const entry = readFileSync(join(skill,'SKILL.md'),'utf8')
   assert.ok(entry.includes('guide.mjs" storybook') && entry.indexOf('guide.mjs" storybook') < entry.indexOf('guide.mjs" compare'))
-  const setup = check(['storybook'], ['storybook-setup'], 'storybook-setup')
+  const setup = check(['storybook'], ['storybook-setup','peers'], 'storybook-setup')
   assert.match(setup,/dispatch/i)
   assert.match(setup,/--setup/)
   assert.match(setup,/--require-complete/)
   assert.match(setup,/one consequential/i)
   assert.match(setup,/exclusions/i)
-  const readOnly = check(['storybook', 'plan'], ['storybook-setup'], 'discussion')
+  const readOnly = check(['storybook', 'plan'], ['storybook-setup','peers'], 'discussion')
   assert.match(readOnly,/no edits/i)
   assert.equal(run(['storybook','--fix']).status,2)
+})
+
+test('ordinary tagged work searches beyond dependencies and revisits the first proposal', () => {
+  for (const args of [['brainstorm'],['plan'],['compare'],['--fix'],['--build'],['storybook'],['storybook','plan']]) {
+    const {status,stdout}=run(args)
+    assert.equal(status,0)
+    assert.match(stdout,/peers --target/)
+    assert.match(stdout,/search manually/i)
+    assert.match(stdout,/counterexample/i)
+    assert.match(stdout,/revise.*plan/i)
+    assert.match(stdout,/unrelated edits/i)
+    if (args.includes('plan') && !args.includes('storybook'))
+      assert.ok(stdout.indexOf('peers --target')<stdout.indexOf('--- references/plan.md ---'))
+  }
 })

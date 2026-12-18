@@ -11,6 +11,7 @@ import { dependencies, query, scanProduct, type Snapshot } from '../../packages/
 import { productRoot, policy } from '../../packages/core/config.js'
 import { auditDesign } from '../../packages/design/index.js'
 import { history, drift, save } from '../../packages/store/index.js'
+import { peers, describePeers } from '../../packages/frontend/peers.js'
 import { storybook } from '../../packages/storybook/index.js'
 import { inspect } from '../../packages/browser/index.js'
 import { workflow } from '../../packages/workflows/index.js'
@@ -32,6 +33,7 @@ const help = `Design Loop ${pkg.version}   ·   node engine.mjs COMMAND [--root 
   scan [--write]              Map sources, stories and design signals. Save a local snapshot on request.
   check                       Fail on incomplete static coverage or configured findings.
   design                      Inspect tokens, scales and design findings.
+  peers --target FILE         Compare nearby interactions, repeated controls and CSS across the package.
   impact FILE_OR_NODE         Find reverse dependencies.
   history | drift             List local snapshots or compare current sources with the last save.
   storybook --setup [--write | --input FILE] [--compile] [--require-complete]
@@ -54,7 +56,7 @@ Paths other than --root are relative to the selected product. No install or proj
 
 const flags:Record<string,string[]> = {
   partner:['input','write','target','next'], finish:['write','require-complete'], doctor:['self-test'], init:['read-only'], audit:[], survey:['next'], changes:[], 'init-review':['author','engineering','design'],
-  scan:['write'], check:[], design:[], impact:['target'], history:[], drift:[],
+  scan:['write'], check:[], design:[], impact:['target'], peers:['target'], history:[], drift:[],
   storybook:['setup','input','require-complete','target','stage','write','compile','build','ids','widths','capture','axe'],
   browser:['keyboard','journey','build','ids','widths','timeout-ms','axe','capture','baseline','html'],
   workflow:['task','input','write'],review:['input','write'], reconcile:['input','write'], learn:['input','write'], blind:['input','reveal'], status:[], recall:[], mcp:[]
@@ -107,6 +109,11 @@ async function run() {
     else console.log(JSON.stringify(data,null,v.json ? 0 : 2))
   }
   switch(op) {
+    case 'peers': {
+      if (!v.target) throw Error('Select a production source with --target FILE.')
+      const result=peers(root,v.target)
+      return output(result,describePeers(result))
+    }
     case 'partner': return output(await partner(root,v))
     case 'finish': {
       const result=await finish(root,{write:v.write})

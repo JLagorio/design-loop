@@ -15,7 +15,7 @@ if (!inputs.length || inputs.length !== goals.size || inputs.some(name => !allow
 
 const mode = has('storybook') && !has('plan') ? 'storybook-setup' : has('--fix') ? 'fix' : has('--build') ? 'build' : 'discussion'
 const delivery = mode === 'fix' || mode === 'build'
-const steps = has('storybook') ? ['storybook-setup'] : ['investigate']
+const steps = [has('storybook') ? 'storybook-setup' : 'investigate', 'peers']
 if (has('diagnose') || has('--fix')) steps.push('diagnose')
 if (['map', 'brainstorm', 'compare', 'strategy'].some(has)) steps.push('product')
 if (has('brainstorm')) steps.push('brainstorm')

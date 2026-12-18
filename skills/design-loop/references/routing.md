@@ -4,7 +4,7 @@ Keep all requested outcomes and restrictions in view. An explicit scope limit go
 
 ## Scoped work without the helper
 
-Read [investigation](investigate.md) first. Then load the applicable procedures in this order, once each. The same steps are assembled by the installed helper. Use the applicable sections and return the requested result in the owner's terms.
+Read [investigation](investigate.md) and [peer discovery](peers.md) first. Then load the applicable procedures in this order, once each. The same steps are assembled by the installed helper. Use the applicable sections and return the requested result in the owner's terms.
 
 1. Failure or requested repair → [diagnosis](diagnose.md).
 2. Workflow map, ideas, comparison or direction → [product](product.md). A workflow here is the user's task.

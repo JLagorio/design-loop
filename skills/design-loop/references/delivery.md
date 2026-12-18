@@ -16,6 +16,8 @@ Map each acceptance scenario to its entry point, state owner, actual data bounda
 4. For shared UI components, expose meaningful states and interaction checks using [Storybook](storybook.md) or the host gallery where applicable. Exercise the integrated app separately. Keep demo and test fixtures out of production behavior.
 5. Run targeted checks after each change. Review the full diff for unintended scope, run broader relevant checks and retain actual outcomes. Record the changed paths, revision, fixture setup and reset, real versus simulated boundaries, failures and unrun checks. Do not deploy or publish as part of verification.
 
+After each related group of changes, repeat [peer discovery](peers.md) on the changed UI. Compare the diff with earlier findings. Bring newly duplicated behavior, unsafe overrides or an overlooked shared primitive to the owner before making it a convention.
+
 ## Independent checks
 
 Hand off a reproducible build, task, acceptance criteria and approved reference. Let reviewers derive expectations independently before sharing implementation rationale. Use separate fresh reviewers for independent concerns in parallel when available. In a constrained environment, a separate qualified reviewer can cover multiple concerns with distinct evidence. The author cannot sign off. If independent review is unavailable, report it as pending.

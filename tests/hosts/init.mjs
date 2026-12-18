@@ -16,7 +16,7 @@ try {
   })
   assert.match(discussion, /^Mode: discussion/)
   assert.deepEqual([...discussion.matchAll(/^--- references\/(.+)\.md ---$/gm)].map(m => m[1]),
-    ['investigate','product','compare','strategy','plan'])
+    ['investigate','peers','product','compare','strategy','plan'])
   const repair = execFileSync(process.execPath, [guide, '--fix'], {cwd:app, encoding:'utf8', timeout:10000})
   assert.match(repair, /references\/diagnose\.md[\s\S]*references\/delivery\.md/)
   console.log('PASS · Installed discussion and repair procedures load outside the checkout')
@@ -30,6 +30,10 @@ export function Checkout() {
 }`)
   mkdirSync(join(app,'src/features/history'),{recursive:true})
   writeFileSync(join(app,'src/features/history/History.css'),'.history:focus { outline: none }')
+  const peers = JSON.parse(execFileSync(process.execPath,[engine,'peers','--target','Checkout.tsx','--root',app,'--json'],{encoding:'utf8'}))
+  assert.ok(peers.findings.some(f=>f.sites.some(s=>s.file==='ui/Button.tsx')))
+  assert.match(discussion,/peers --target/)
+  console.log('PASS · Installed planning exposes the corresponding shared control')
   const gallery = execFileSync(process.execPath,[guide,'storybook'],{cwd:app, encoding:'utf8', timeout:10000})
   assert.match(gallery,/^Mode: storybook-setup/)
   const args = [engine,'storybook','--setup','--root',app]
