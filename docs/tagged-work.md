@@ -62,6 +62,6 @@ The verification run passed all 373 tests, plus the standalone, paired and histo
 
 ### Try it locally
 
-[Refresh your installed copy](working-guide.md#upgrade-an-existing-install) or use the [local installation steps](working-guide.md#install-once-per-client-profile) with the extracted release. Check for version 2.0.1. In a fresh session, ask the agent to compare two existing workflows and help you form a strategy. The installed skill should load the scoped procedures from `scripts/guide.mjs` where Node is available.
+[Refresh your installed copy](working-guide.md#upgrade-an-existing-install) or use the [local installation steps](working-guide.md#install-once-per-client-profile) with the extracted release. Check for version 2.0.1 or later. In a fresh session, ask the agent to compare two existing workflows and help you form a strategy. The installed skill should load the scoped procedures from `scripts/guide.mjs` where Node is available.
 
 Try a real comparison and then correct a constraint without restating the task. Check which evidence changed the answer and whether the assistant returned to the next requested step. If it answers generically, the most useful diagnostic is the original prompt, client and model, which procedures it actually loaded, and the specific claim or consequence it missed. Keep confidential project material local.

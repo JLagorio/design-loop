@@ -135,3 +135,17 @@ test('entry stays compact and targeted discovery does not batch questions', () =
   assert.doesNotMatch(discovery, /three at once/)
   assert.match(discovery, /one consequential question at a time/i)
 })
+
+test('setting up Storybook dispatches discovery before changes and keeps a sample from closing setup', () => {
+  const entry = readFileSync(join(skill,'SKILL.md'),'utf8')
+  assert.ok(entry.includes('guide.mjs" storybook') && entry.indexOf('guide.mjs" storybook') < entry.indexOf('guide.mjs" compare'))
+  const setup = check(['storybook'], ['storybook-setup'], 'storybook-setup')
+  assert.match(setup,/dispatch/i)
+  assert.match(setup,/--setup/)
+  assert.match(setup,/--require-complete/)
+  assert.match(setup,/one consequential/i)
+  assert.match(setup,/exclusions/i)
+  const readOnly = check(['storybook', 'plan'], ['storybook-setup'], 'discussion')
+  assert.match(readOnly,/no edits/i)
+  assert.equal(run(['storybook','--fix']).status,2)
+})

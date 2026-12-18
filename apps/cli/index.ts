@@ -34,6 +34,8 @@ const help = `Design Loop ${pkg.version}   ·   node engine.mjs COMMAND [--root 
   design                      Inspect tokens, scales and design findings.
   impact FILE_OR_NODE         Find reverse dependencies.
   history | drift             List local snapshots or compare current sources with the last save.
+  storybook --setup [--write | --input FILE] [--compile] [--require-complete]
+    Prepare the whole gallery, dispatch work and track outstanding decisions. Only --compile executes project code.
   storybook [--target FILE#COMPONENT] [--stage | --write | --compile | --build DIR]
     [--ids ID,ID] [--widths 375,1280] [--axe] [--capture NEW_DIR]
     Stage a proposal or create a new story. Only --compile executes trusted project code.
@@ -53,13 +55,13 @@ Paths other than --root are relative to the selected product. No install or proj
 const flags:Record<string,string[]> = {
   partner:['input','write','target','next'], finish:['write','require-complete'], doctor:['self-test'], init:['read-only'], audit:[], survey:['next'], changes:[], 'init-review':['author','engineering','design'],
   scan:['write'], check:[], design:[], impact:['target'], history:[], drift:[],
-  storybook:['target','stage','write','compile','build','ids','widths','capture','axe'],
+  storybook:['setup','input','require-complete','target','stage','write','compile','build','ids','widths','capture','axe'],
   browser:['keyboard','journey','build','ids','widths','timeout-ms','axe','capture','baseline','html'],
   workflow:['task','input','write'],review:['input','write'], reconcile:['input','write'], learn:['input','write'], blind:['input','reveal'], status:[], recall:[], mcp:[]
 }
 const str = {type:'string'} as const
 const bool = {type:'boolean'} as const
-const options = {'require-complete':bool,'self-test':bool,'read-only':bool,author:str,engineering:str,design:str,root:str,json:bool,write:bool,target:str,build:str,ids:str,widths:str,'timeout-ms':str,axe:bool,
+const options = {setup:bool,'require-complete':bool,'self-test':bool,'read-only':bool,author:str,engineering:str,design:str,root:str,json:bool,write:bool,target:str,build:str,ids:str,widths:str,'timeout-ms':str,axe:bool,
   next:str,task:str,stage:bool,compile:bool,keyboard:bool,journey:str,capture:str,baseline:str,html:str,input:str,reveal:bool}
 
 function parse(args:string[]) {
@@ -185,9 +187,31 @@ async function run() {
     case 'storybook': {
       const widths=v.widths?.split(',').map(Number)
       if (widths && widths.length>12) throw Error('Select at most 12 widths per run')
-      const result=await storybook(root,{target:v.target,stage:v.stage,write:v.write,compile:v.compile,
+      const result=await storybook(root,{setup:v.setup,input:v.input,requireComplete:v['require-complete'],target:v.target,stage:v.stage,write:v.write,compile:v.compile,
         build:v.build,ids:v.ids?.split(','),axe:v.axe,widths,capture:v.capture})
       if (!result.ok) process.exitCode=1
+      if ('setup' in result && !v.json) {
+        const {setup,verification}=result
+        const c=setup.counts
+        const decision=setup.questions.find(item=>item.key!=='scope' && setup.openQuestions.includes(item.key))
+        const summary=[
+          'Storybook setup · '+(setup.complete?'verified':'partial')+' · '+result.inventory.state,
+          c.targets+' targets · '+c.shared+' likely shared · '+c.feature+' feature candidates · '+c.needsManualReview+' need manual review',
+          c.withSource+' linked in source · '+c.unlinked+' unlinked · '+c.mapped+' mapped · '+c.excluded+' proposed exclusions · '+c.verified+' verified',
+          setup.batches.length+' batches · '+setup.patterns.length+' static signals · '+setup.openQuestions.length+' open decision groups',
+          'Matrix · '+setup.path+' · '+(setup.resumed?'resumed':setup.saved?'created':'unsaved'),
+          'Independent review · '+setup.review.state+(setup.review.issue?' · '+setup.review.issue.replace(/[\x00-\x1f]/g,' ').slice(0,200):'')+
+            (setup.review.matches===false?' · current scope differs from the plan':''),
+          ...(typeof verification==='string' ? [] : [verification.stories+' stories built · '+verification.plays+' plays passed across widths']),
+          ...(setup.attention.length?[setup.attention.length+' browser findings to inspect',...setup.attention.slice(0,3).map(item=>
+            item.rule+' · '+item.ids.slice(0,3).join(', ')+' · '+item.widths.join('/')+'px · '+item.question)]:[]),
+          'Next · '+setup.next.slice(0,400),
+          ...setup.dispatch.filter(d=>setup.blockers.includes('Independent investigation pending: '+d.role)).map(d=>'Dispatch '+d.role+' · '+d.brief),
+          ...(decision?['Investigate · '+decision.check,decision.question]:[]),
+          'Use --json for all assignments, questions, source locations, batches and remaining checks.'
+        ]
+        return output(result,summary.join('\n'))
+      }
       return output(result)
     }
     case 'browser': {

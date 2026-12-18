@@ -1,13 +1,15 @@
+import {setupGallery} from './setup.js'
 import {posix} from 'node:path'
 import {productRoot,policy} from '../core/config.js'
 import {scan} from '../discovery/source.js'
 import {analyze,type Graph} from '../discovery/index.js'
-import {example} from '../discovery/examples.js'
+import {illustrativeFile} from './signals.js'
 import {profile} from '../profile/index.js'
 import {compile,hash,save,verifyBuild} from './build.js'
 import {contracts,fixtureFile,generate,storyId,type Contract} from './fixtures.js'
 
 export type StorybookOptions={
+  setup?:boolean,input?:string,requireComplete?:boolean,
   target?:string,stage?:boolean,write?:boolean,compile?:boolean,
   build?:string,ids?:string[],widths?:number[],capture?:string,axe?:boolean
 }
@@ -17,7 +19,7 @@ export function planStories(files:Map<string,string>,graph:Pick<Graph,'nodes'|'e
   const consumers=new Map<string,Set<string>>()
   const covered=new Map<string,{file:string,name:string}[]>()
   for (const edge of graph.edges) {
-    if (edge.kind==='renders' && !example.test(edge.from)) {
+    if (edge.kind==='renders' && !illustrativeFile(edge.from)) {
       if (!consumers.has(edge.to)) consumers.set(edge.to,new Set())
       consumers.get(edge.to)!.add(edge.from)
     }
@@ -32,7 +34,8 @@ export function planStories(files:Map<string,string>,graph:Pick<Graph,'nodes'|'e
   let last='', types=new Map<string,Contract>()
   for (const component of graph.nodes) {
     const {file,id,label:name,line}=component
-    if (component.kind!=='component' || example.test(file)) continue
+    // CSF can point directly to a non-JSX renderer, including lowercase HTML functions.
+    if (illustrativeFile(file) || (component.kind!=='component' && !(component.kind==='export' && covered.has(id)))) continue
     if (file!==last) {
       last=file
       types=contracts(file,files.get(file)!)
@@ -62,11 +65,17 @@ export function planStories(files:Map<string,string>,graph:Pick<Graph,'nodes'|'e
 }
 
 function validate(opts:StorybookOptions) {
+  if (!opts.setup && (opts.input!==undefined || opts.requireComplete))
+    throw Error('Use --setup for a Storybook coverage matrix or completion check.')
+  if (opts.setup && (opts.target!==undefined || opts.stage || opts.ids || opts.build!==undefined ||
+    (opts.write && (opts.compile || opts.requireComplete || opts.input!==undefined))))
+    throw Error('Storybook setup covers the whole gallery. Create a draft with --write alone. Use --compile for a fresh build.')
+
   const writing=opts.stage || opts.write
   const verifying=opts.build!==undefined || opts.compile
   if ((opts.stage && opts.write) || (writing && verifying) || (opts.compile && opts.build!==undefined))
     throw Error('Choose exactly one of --stage, --write, --build or --compile.')
-  if (writing && !opts.target) throw Error('Select a single component with --target file#Name.')
+  if (writing && !opts.target && !opts.setup) throw Error('Select a single component with --target file#Name.')
   if (!verifying && (opts.ids || opts.widths || opts.capture || opts.axe)) throw Error('Browser options require --compile or --build.')
   if (verifying && opts.ids && opts.target) throw Error('Use --target for a generated story or --ids for an existing selection.')
   if (opts.ids && (!opts.ids.length || opts.ids.some(id=>!/^[A-Za-z0-9_.-]+$/.test(id)) || new Set(opts.ids).size!==opts.ids.length)) throw Error('Expected distinct Storybook IDs.')
@@ -94,6 +103,10 @@ export async function storybook(input:string,opts:StorybookOptions={}) {
   function checkRevision() {
     if (scan(root,settings).sourceDigest!==sources.sourceDigest || profile(root,{nodes:[],edges:[]}).digest!==project.digest)
       throw Error('Sources changed. Refresh the Storybook plan before continuing.')
+  }
+  if (opts.setup) {
+    const result=await setupGallery(root,opts,sources,graph,project,all,checkRevision)
+    return {...result,...base,verification:result.verification}
   }
   if (selected && (opts.stage || opts.write)) {
     if (selected.blockers.length || !selected.missing.length)

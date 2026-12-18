@@ -1,5 +1,7 @@
 # Storybook automation
 
+For “set up Storybook” or a gallery that stopped after a few examples, use [full setup and recovery](storybook-setup.md). The commands here work on individual pieces of that plan.
+
 Ask Design Loop for **storybook audit** inside the approved application. A plain init includes a static plan. An audit can also run without prior setup and without writing files. The native client should keep application edits and project execution separate from that audit.
 
 ## Read the plan

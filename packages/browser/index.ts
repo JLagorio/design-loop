@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { realpath } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -17,6 +18,7 @@ export interface BrowserOptions {
   capture?: string;
   baseline?: string;
   keyboard?: boolean;
+  storyChecks?: boolean;
   journey?: string;
 }
 export interface BrowserFinding {
@@ -36,6 +38,7 @@ export interface BrowserCase {
   play: 'passed' | 'failed' | 'not-defined' | 'unverified' | 'not-applicable';
   axe: 'passed' | 'failed' | 'skipped' | 'unverified';
   screenshot?: string;
+  viewportDigest?: string;
   changedPixels?: number;
   maxDelta?: number;
   storySourceHint?: string;
@@ -147,7 +150,7 @@ const roles = ['button', 'link', 'checkbox', 'radio', 'switch', 'textbox', 'sear
 async function runCase(
   browser: Browser, build: string, target: Target, item: BrowserCase, timeout: number,
   publish: Report, story: boolean, hints:Parameters<typeof linkHints>[1], keyboard?:boolean,
-  journey?: Journey, axe?: string, snapshots?: Awaited<ReturnType<typeof evidence>>,
+  journey?: Journey, axe?: string, snapshots?: Awaited<ReturnType<typeof evidence>>, storyChecks?:boolean,
 ) {
   const context = await browser.newContext({
     viewport: { width: item.width, height }, locale: 'en-US', timezoneId: 'UTC', colorScheme: 'light',
@@ -174,6 +177,26 @@ async function runCase(
       const path = target.file.split('/').map(encodeURIComponent).join('/');
       const url = new URL(path, origin);
       if (story) url.search = new URLSearchParams({ id: target.id, viewMode: 'story' }).toString();
+      // Inspect focus before a later click or key can mask its loss. Retain
+      // only a boolean and the transient DOM reference, never entered values.
+      if (story && storyChecks) await page.addInitScript(() => {
+        let activated: Element | null = null;
+        let lost = false;
+        const monitor = {
+          check() {
+            if (activated && !activated.isConnected && document.activeElement === document.body) lost = true;
+            activated = null;
+            return lost;
+          },
+        };
+        window.addEventListener('keydown', event => {
+          monitor.check();
+          if (['Enter',' ','Escape'].includes(event.key) && event.target === document.activeElement)
+            activated = document.activeElement;
+        }, true);
+        window.addEventListener('pointerdown', () => monitor.check(), true);
+        Object.defineProperty(window, Symbol.for('design-loop.focus'), { value: monitor });
+      });
       await page.goto(url.href);
       stopped.signal.throwIfAborted();
       if (story && !await waitForStory(page, target, item, report)) return;
@@ -188,6 +211,13 @@ async function runCase(
         await document.fonts.ready;
         await new Promise(requestAnimationFrame);
       });
+      if (story && storyChecks) {
+        const lost = await page.evaluate(() =>
+          (window as unknown as Record<symbol, {check():boolean}>)[Symbol.for('design-loop.focus')].check());
+        if (lost) report('keyboard.focus-lost', 'A keyboard action removed the focused control and left focus on the document body.');
+        const image = await page.screenshot({ animations: 'disabled', caret: 'hide', scale: 'css' });
+        item.viewportDigest = createHash('sha256').update(image).digest('hex');
+      }
       const rendered = await root.evaluate(element => {
         // A sized layout wrapper and innerText both survive opacity:0. Inspect actual
         // text runs and controls/media, checking inherited visibility before geometry.
@@ -316,7 +346,7 @@ export async function inspect(root: string, opts: BrowserOptions = {}): Promise<
           const message = detail.replace(/[\r\n]+/g, ' ').slice(0, 400);
           findings.push({ rule, severity, file: join(folder, target.file), line: 1, id, width, message, ...(node?{selector:node.selector}:{}) });
         };
-        cases.push(await runCase(browser, build, target, item, timeout, report, !opts.html, hints, opts.keyboard, journey, axe, snapshots));
+        cases.push(await runCase(browser, build, target, item, timeout, report, !opts.html, hints, opts.keyboard, journey, axe, snapshots, opts.storyChecks));
       }
     }
     const ok = cases.every(item => item.ok);

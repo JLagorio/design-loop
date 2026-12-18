@@ -1,6 +1,6 @@
 // Run the installed engine against an existing project, away from the host's empty workspace.
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { statSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
@@ -30,6 +30,20 @@ export function Checkout() {
 }`)
   mkdirSync(join(app,'src/features/history'),{recursive:true})
   writeFileSync(join(app,'src/features/history/History.css'),'.history:focus { outline: none }')
+  const gallery = execFileSync(process.execPath,[guide,'storybook'],{cwd:app, encoding:'utf8', timeout:10000})
+  assert.match(gallery,/^Mode: storybook-setup/)
+  const args = [engine,'storybook','--setup','--root',app]
+  const compact = execFileSync(process.execPath,args,{encoding:'utf8',timeout:10000})
+  assert.match(compact,/Dispatch foundation/)
+  assert.match(compact,/Independent review · unplanned/)
+  assert.ok(compact.length < 3000)
+  const strict = spawnSync(process.execPath,[...args,'--require-complete','--json'],{encoding:'utf8',timeout:10000})
+  assert.equal(strict.status,1, strict.stderr)
+  const {setup} = JSON.parse(strict.stdout)
+  assert.equal(setup.complete,false)
+  assert.equal(setup.dispatch.length,3)
+  assert.equal(setup.counts.targets,2)
+  console.log('PASS · Installed Storybook setup requires discovery and coverage before completion')
   const records = join(app, '.design-loop')
   mkdirSync(records)
   writeFileSync(join(records,'config.toml'),'version = 1\n[analysis]\nmaxFiles = 1\nmaxBytes = 128\n')

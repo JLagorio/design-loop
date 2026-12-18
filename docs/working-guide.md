@@ -72,7 +72,7 @@ The [records protocol](../skills/design-loop/references/verification.md) detects
 
 ## Storybook from zero or from drift
 
-Start with `storybook audit`. If the gallery is absent, decide which app owns the relevant components and which renderer the project supports. Ask for `storybook build` with an outcome, such as making interrupted submission and retry testable. The agent should use the real component, supply isolated fixtures, build locally, inspect actual story IDs and ask a separate reviewer to reproduce the output. Compare against actual app behavior, including state outside the mock. See [the protocol](../skills/design-loop/references/storybook.md) and [runnable example](../examples/storybook/README.md).
+Ask to [set up or continue Storybook](storybook-setup.md) for coverage across reusable components and meaningful feature patterns. Use `storybook audit` for a read-only investigation or name a specific task to limit the scope, such as making interrupted submission and retry testable. The agent should use the real component, supply isolated fixtures, build locally, inspect actual story IDs and ask a separate reviewer to reproduce the output. Compare against actual app behavior, including state outside the mock. See [the protocol](../skills/design-loop/references/storybook.md) and [runnable example](../examples/storybook/README.md).
 
 ## Update or remove
 

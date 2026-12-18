@@ -1,4 +1,22 @@
-# Verification report · 2.0.1
+# Verification report · 2.0.2-rc.1
+
+## Storybook setup
+
+The [setup procedure](storybook-setup.md) was tested in development with a real host agent, a disposable React gallery and a separate Cerebro source export. The owner answers in the gallery trial were simulated. The two independent reviewers ran the application and gallery themselves. No application changes from these trials ship in the plugin.
+
+| Check | Result |
+| --- | --- |
+| Original behavior | On Cerebro at `a4db2b2`, a 2.0.1 agent proposed one Button example despite finding 58 targets eligible for automatic drafting. This was a planning trial. |
+| Full discovery | The new survey identified 438 candidates in 80 batches, including 380 requiring manual review. A read-only agent flagged private helpers that could be exercised through a parent. The survey left setup partial. This does not establish gallery coverage on Cerebro. |
+| Prompt replay | A fresh agent received a short, misspelled setup request on a separate React 19 and Storybook 11 project. It dispatched three discovery assignments before edits and raised a scope question about an embedded picker. The original three working stories left five of eight targets unlinked. The trial continued to 34 stories for all eight targets. No production code or dependency changes were made. |
+| Adversarial review | All 68 plays and axe runs passed at 375 and 1280 pixels. Storybook review passed 18 of 18 checks. Accessibility passed 14 of 18. Keyboard use entered editing on Cancel and lost focus after saving and resetting filters. The journal entered recovery. The trial did not proceed to second-round certification. |
+| Browser regression | The additional keyboard check reproduced lost focus in both the filtered save and reset stories at both widths. A later click had hidden one failure. Three sets of matching final viewports prompted further comparison. The tool cannot decide the intended destination of focus or whether two interactions should look the same. |
+| Automated checks | On Node 24, 394 tests ran with no skips. The standalone, paired and historical evaluations passed. The bundled example passed its keyboard and accessibility checks. All 14 screenshot comparisons matched and a deliberate change was detected. The successful full-completion regression uses simulated approval and reviewer records with a real build and Chromium. |
+| Installation | A clean Codex profile registered one skill. A loopback fixture with fixed replies received its full body for init, comparison and Storybook setup. A disposable Cerebro upgrade from 2.0.1 preserved owner notes and application files. The engine scanned all 678 eligible files and reused 678 on replay. |
+
+The activation check tests delivery of instructions. The separate agent trials exercise behavior. These runs cannot guarantee that every model will dispatch agents, research every workflow or detect every accessibility issue. Claude Code, Gemini CLI and Antigravity were not requalified for this candidate.
+
+## 2.0.1 record
 
 The installed Codex plugin registered one entry point and loaded its discussion and repair procedures from a clean profile. Local loopback tests delivered the full skill text for both init and a tagged strategy request. These checks use fixed replies. The [agent trials and blind comparisons](tagged-work.md#agent-trials) separately examine how agents handled the work.
 

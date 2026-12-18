@@ -1,6 +1,8 @@
 # Audit, build and maintain Storybook
 
-Use this flow for a component gallery, shared design system or reusable UI. Work in the intended application. For a read-only audit, return findings in chat using existing files and permitted evidence. Leave dependencies, sources, outputs and baselines untouched. For a build request, establish the baseline first, implement the prioritized slice and have a fresh reviewer reproduce it. Follow [independent verification](verification.md) throughout.
+**For setup, installation, initialization or completion, start with [gallery setup](storybook-setup.md).** The individual target commands below are tools within a batch. A starter gallery alone is a checkpoint.
+
+Use this flow for a scoped gallery audit, a specific story or an individual setup batch. Work in the intended application. For a read-only audit, return findings in chat using existing files and permitted evidence. Leave dependencies, sources, outputs and baselines untouched. For a scoped addition, establish the baseline first, deliver the requested scope and have a fresh reviewer reproduce it. Follow [independent verification](verification.md) throughout.
 
 ## Automate the audit and reviewed slice
 
@@ -10,7 +12,7 @@ Set `SKILL` to the installed directory containing `SKILL.md`. Set `PRODUCT` to t
 node "$SKILL/scripts/engine.mjs" storybook --root "$PRODUCT" --json
 ```
 
-Compare the returned component targets, consuming files, state names, blockers and actual test expectations. Check equivalent stories under other names. Stop before any writes for an audit-only request. For a build request, select a single supported target from the plan. Start with a missing state that affects a real task.
+Compare the returned component targets, consuming files, state names, blockers and actual test expectations. Check equivalent stories under other names. Stop before any writes for an audit-only request. The generator accepts one supported target per invocation. Repeat for all relevant targets and hand-author unsupported interactions. Return to the setup queue after each batch.
 
 ```sh
 target='src/ui/Toggle.tsx#Toggle'

@@ -14,7 +14,7 @@ The Google script accepts `gemini` or `agy` to select just one client. The defau
 
 | Client | Native discovery | Optional invocation check |
 | --- | --- | --- |
-| Codex | Marketplace install, enabled plugin and app-server skill listing | Separate read-only turns for `$design-loop:design-loop init` and a tagged comparison and strategy request |
+| Codex | Marketplace install, enabled plugin and app-server skill listing | Separate read-only turns for `$design-loop:design-loop init`, a tagged comparison and strategy request and a Storybook setup request |
 | Claude Code | Strict manifest validation, enabled plugin, startup registry and alias | `/design-loop init` with tools disabled |
 | Gemini CLI | Extension install, enabled skill listing and installed path | Type `/design-loop:design-loop init` at the interactive prompt |
 | Antigravity CLI | Strict validation, plugin install and enabled skill registration | Discovery and installed-engine checks only |

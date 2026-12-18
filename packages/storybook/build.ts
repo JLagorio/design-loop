@@ -7,7 +7,7 @@ import {inspect,type BrowserOptions} from '../browser/index.js'
 
 export const hash=(data:Buffer|string)=>createHash('sha256').update(data).digest('hex')
 
-function folder(root:string,path:string) {
+export function folder(root:string,path:string) {
   let current=root
   for (const part of path.split('/')) {
     current=join(current,part)
@@ -102,16 +102,16 @@ export async function verifyBuild(root:string,options:BrowserOptions & {build:st
   const build=await pathIn(root,options.build,'directory')
   const digest=bundle(build)
   const selected=await inventory(build,options.ids)
-  if (expectedPath) {
-    const index=JSON.parse(readFileSync(await pathIn(build,'index.json','file'),'utf8'))
-    for (const target of selected) {
-      const path=index.entries[target.id]?.importPath
-      if (typeof path!=='string' || path.replaceAll('\\','/').replace(/^\.\//,'')!==expectedPath)
-        throw Error('Index entry does not belong to the generated story. Rebuild the selected package.')
-    }
-  }
+  const index=JSON.parse(readFileSync(await pathIn(build,'index.json','file'),'utf8'))
+  const entries=selected.map(({id})=>{
+    const file=index.entries[id]?.importPath
+    const name=index.entries[id]?.exportName
+    return {id,exportName:typeof name==='string'?name:undefined,file:typeof file==='string' ? file.replaceAll('\\','/').replace(/^\.\//,'') : ''}
+  })
+  if (expectedPath && entries.some(entry=>entry.file!==expectedPath))
+    throw Error('Index entry does not belong to the generated story. Rebuild the selected package.')
   const result=await inspect(root,options)
   if (bundle(build)!==digest) throw Error('Storybook output changed during browser checks.')
   const plays=result.cases.filter(c=>c.play==='passed').length
-  return {digest,stories:selected.length,plays,ok:result.ok && plays===result.cases.length,result}
+  return {digest,stories:selected.length,entries,plays,ok:result.ok && plays===result.cases.length,result}
 }

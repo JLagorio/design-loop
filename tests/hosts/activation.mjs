@@ -11,8 +11,8 @@ import {createInterface} from 'node:readline'
 import {stripVTControlCharacters} from 'node:util'
 
 const [host,engine,scenario]=process.argv.slice(2)
-const scoped = 'Compare the queue and the detail page and help me form a strategy. No edits.'
-assert.ok(!scenario || (host==='codex' && scenario==='scoped'))
+const scoped = scenario==='storybook' ? 'cna you help me set up storybook in this project' : 'Compare the queue and the detail page and help me form a strategy. No edits.'
+assert.ok(!scenario || (host==='codex' && ['scoped','storybook'].includes(scenario)))
 assert.ok(['codex','claude','gemini'].includes(host))
 assert.deepEqual(readdirSync('.'),[])
 assert.equal(process.env.HOME,resolve('../home'))

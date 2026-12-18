@@ -4,23 +4,24 @@ import { lstatSync, readFileSync } from 'node:fs'
 
 const inputs = process.argv.slice(2)
 const goals = new Set(inputs)
-const allowed = ['map', 'brainstorm', 'compare', 'strategy', 'diagnose', 'plan', '--fix', '--build']
+const allowed = ['map', 'brainstorm', 'compare', 'strategy', 'diagnose', 'plan', '--fix', '--build', 'storybook']
 const has = goal => goals.has(goal)
 if (!inputs.length || inputs.length !== goals.size || inputs.some(name => !allowed.includes(name))
+    || (has('storybook') && inputs.some(name => !['storybook','plan'].includes(name)))
     || (has('--fix') && has('--build'))) {
-  console.error('Usage: node guide.mjs [map] [brainstorm] [compare] [strategy] [diagnose] [plan] [--fix | --build]\nSelect at least one goal or mode. Omit delivery modes for discussion.')
+  console.error('Usage: node guide.mjs storybook [plan] or node guide.mjs [map] [brainstorm] [compare] [strategy] [diagnose] [plan] [--fix | --build]\nSelect at least one goal or mode. Omit delivery modes for discussion.')
   process.exit(2)
 }
 
-const mode = has('--fix') ? 'fix' : has('--build') ? 'build' : 'discussion'
-const delivery = mode !== 'discussion'
-const steps = ['investigate']
+const mode = has('storybook') && !has('plan') ? 'storybook-setup' : has('--fix') ? 'fix' : has('--build') ? 'build' : 'discussion'
+const delivery = mode === 'fix' || mode === 'build'
+const steps = has('storybook') ? ['storybook-setup'] : ['investigate']
 if (has('diagnose') || has('--fix')) steps.push('diagnose')
 if (['map', 'brainstorm', 'compare', 'strategy'].some(has)) steps.push('product')
 if (has('brainstorm')) steps.push('brainstorm')
 if (has('compare') || has('strategy')) steps.push('compare')
 if (has('strategy')) steps.push('strategy')
-if (has('plan') || delivery) steps.push('plan')
+if ((has('plan') && !has('storybook')) || delivery) steps.push('plan')
 if (delivery) steps.push('execution', 'delivery')
 
 const refs = new URL('../references', import.meta.url)
@@ -38,7 +39,9 @@ function load(step) {
   process.exit(2)
 }
 
-const boundary = delivery
+const boundary = mode === 'storybook-setup'
+  ? 'Full gallery setup. Dispatch the independent discovery assignments before edits. Preserve explicit scope limits and approvals.'
+  : delivery
   ? 'This route grants no approval. Check existing task state before planning persistent changes. Honor prior choices and all required approvals before editing.'
   : 'Discussion only. No edits, saved records, new services or execution of a proposed change. Keep the work in chat.'
 console.log([
