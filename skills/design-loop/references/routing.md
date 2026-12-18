@@ -1,6 +1,6 @@
-# Select work by outcome
+# Select Work by Outcome (Single-Tag & Modular Routes)
 
-Keep all requested outcomes and restrictions in view. An explicit scope limit governs every step. Choose the route yourself. Never treat examples, a hypothetical build or a failure report as permission to edit.
+Keep all requested outcomes and restrictions in view. Check [intake](intake.md) and [settled decisions](settled-decisions.md) before routing, and check `hosts/` (`claude-code`, `codex`, `cursor`, `antigravity`, `gemini-cli`, `hermes`) for host-specific tool names. An explicit scope limit governs every step. Never treat examples, a hypothetical build or a failure report as permission to edit.
 
 ## Scoped work without the helper
 
@@ -23,7 +23,7 @@ Read [investigation](investigate.md) and [peer discovery](peers.md) first. Then 
 | Opportunities, research, product strategy records, preferences or feedback | Follow [partner](partner.md). Separate forecasts, owner choices and observed outcomes. Use scoped strategy for “help me form a strategy” about one task. |
 | Audit or assess | [Investigate](discovery.md) read-only. Use [product](product.md) and [design](design.md) against the requested scope. Rank evidence and uncertainty. |
 | Compare or design exploration, prototype, critique, polish, extract, design system, accessibility, interaction or handoff | Follow [design](design.md) and [craft floor](craft-floor.md). For a material design choice compare A–D on shared messy data (`engine.mjs trial`) independently. Stop for a choice, then test and refine the selection and obtain design approval. Critique alone returns findings. |
-| Parallel product, research, design & engineering perspectives | Follow [product team](team.md) (`guide.mjs --phase team`) to run unanchored parallel specialists and an independent challenge before presenting one decision. |
+| Parallel product, research, design & engineering perspectives (`dl-explore`) | Follow [product team](team.md) (`guide.mjs --phase team`) to run unanchored parallel specialists and an independent challenge before presenting one decision. |
 | Set up, install, initialize or complete Storybook | Run the installed `guide.mjs storybook` and follow [gallery setup](storybook-setup.md). Keep the full inventory, decisions, parallel assignments and completion check. Append `plan` when discussion only. This takes precedence over product init and generic delivery. |
 | Storybook audit, sample, maintenance, verification or a specific addition | Follow [Storybook](storybook.md) within the stated scope. A bare “Storybook” means audit. For persistent delivery use [execution](execution.md). A targeted result never proves full gallery coverage. |
 | Verify, visual review or regression check only | Use [delivery](delivery.md) from verification onward and [verification](verification.md). Keep implementation and baselines untouched. |

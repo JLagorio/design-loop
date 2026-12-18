@@ -1,0 +1,36 @@
+{
+  "id": "example-split-review",
+  "workflow": "Assessment Review",
+  "choice": "List beside evidence with persistent filter and keyboard triage",
+  "why": "Primary reviewer handles 20 consecutive sign-offs daily and needs active filter and draft notes preserved across phone interruptions and panel closes.",
+  "actors": [
+    "Assessment Lead (Column finisher)",
+    "Retention Specialist (Row auditor)"
+  ],
+  "assumptions": [
+    "Single reviewer owns an item during sign-off",
+    "Evidence filenames require full suffix visibility"
+  ],
+  "applies_when": [
+    "assessment",
+    "review",
+    "queue"
+  ],
+  "challenge_when": [
+    "Multiple collaborators edit and sign off concurrently"
+  ],
+  "revisit_when": [
+    "Queue filter state or close handler changes"
+  ],
+  "graduation": "doc",
+  "supersedes": [],
+  "evidence": [
+    {
+      "file": "src/Assessments/AssessmentDetail.tsx",
+      "line": 1
+    }
+  ],
+  "context": "Validated via 4-layout shared-state messy-data trial at #19/20.",
+  "tradeoff": "Row-only specialist needs clear stale/updated indicator on detail screen.",
+  "verify": "Open #6 filtered, Escape close, verify filter persists for #7."
+}

@@ -1,0 +1,55 @@
+{
+  "slug": "messy-review-trial",
+  "title": "Twentieth Review of the Day · Shared-State Layout Trial",
+  "roleContext": "Column Reviewer (Full Record) vs. Row Specialist (Single Requirement Across Records)",
+  "totalCount": 20,
+  "initialFilter": "Needs sign-off",
+  "activeId": "rev-19",
+  "items": [
+    {
+      "id": "rev-17",
+      "position": 17,
+      "title": "Quarterly Payroll Access Check",
+      "category": "Access",
+      "owner": "M. Chen",
+      "status": "Needs sign-off",
+      "evidenceFile": "Q3-Payroll-Access-Export-v2.csv",
+      "evidenceStatus": "lookalike",
+      "summary": "Prior export schema (142 accounts). Visually similar filename to #19; verify exact suffix before signing off."
+    },
+    {
+      "id": "rev-18",
+      "position": 18,
+      "title": "Cold-Storage Snapshot Retention",
+      "category": "Retention",
+      "owner": "R. Alvarez",
+      "status": "Needs sign-off",
+      "evidenceFile": "Nightly-Snapshot-Digest-2026-Q3.log",
+      "evidenceStatus": "present",
+      "summary": "Immutable 90-day snapshot verified. Target for simulated concurrent collaborator update while away."
+    },
+    {
+      "id": "rev-19",
+      "position": 19,
+      "title": "Final Payroll Admin Sign-off",
+      "category": "Access",
+      "owner": "M. Chen",
+      "status": "Needs sign-off",
+      "evidenceFile": "Q3-Payroll-Access-Export-v2-final.csv",
+      "evidenceStatus": "lookalike",
+      "summary": "Contains two contractor overrides awaiting note. Preloaded with partial draft to verify continuity across A-D layout switches.",
+      "initialDraft": "Verify payroll export timestamp before final approval."
+    },
+    {
+      "id": "rev-20",
+      "position": 20,
+      "title": "Failover Restore Exercise Log",
+      "category": "Retention",
+      "owner": "R. Alvarez",
+      "status": "Needs sign-off",
+      "evidenceFile": "Failover-Restore-Report-missing.pdf",
+      "evidenceStatus": "missing",
+      "summary": "Primary evidence report never uploaded; UI must block clean sign-off until exception note or upload lands."
+    }
+  ]
+}

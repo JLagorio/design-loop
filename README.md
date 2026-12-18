@@ -40,7 +40,7 @@ For UI work, expect [proactive checks](docs/peer-discovery.md) even if you never
 
 Already have starter stories? Ask **“Continue setting up Storybook here.”** Expect a coverage count, a decision when evidence conflicts, and an account of what still needs work. [See the setup and recovery guide](docs/storybook-setup.md). An explicit request for a sample or audit stays limited to that scope.
 
-The host interprets your request. A [local helper](skills/design-loop/scripts/guide.mjs) loads relevant procedures in order. It receives task names, never your prompt or project data. See [how we evaluated real requests](docs/tagged-work.md).
+The host interprets your request. `@design-loop` automatically orchestrates nine specialized modular skill packages (which you can also invoke directly as `/dl-explore`, `/dl-trial`, `/dl-craft`, `/dl-plan`, `/dl-build`, `/dl-verify`, `/dl-compound`, `/dl-init`, and `/dl-storybook`) and loads focused phase playbooks cleanly via [local helper](skills/design-loop/scripts/guide.mjs). See [how we evaluated real requests](docs/tagged-work.md).
 
 ## What changes after feedback
 
@@ -50,7 +50,7 @@ The [product partner](skills/design-loop/references/partner.md) keeps project-lo
 
 ## What a complete init looks like
 
-**Upgrading from an earlier version?** [Refresh the installed copy](docs/working-guide.md#upgrade-an-existing-install) in your client. Open a fresh session in the target application. Keep your existing notes, review evidence and cache. Run the qualified init command above. Expect **2.0.3**, eligible versus scanned counts, omitted areas and an application-wide summary. A few feature-specific review packets alone mean initialization is incomplete.
+**Upgrading from an earlier version?** [Refresh the installed copy](docs/working-guide.md#upgrade-an-existing-install) in your client. Open a fresh session in the target application. Keep your existing notes, review evidence and cache. Run the qualified init command above. Expect **3.0.0**, eligible versus scanned counts, omitted areas and an application-wide summary. A few feature-specific review packets alone mean initialization is incomplete.
 
 The scanner processes **every eligible batch**. The default 256 files and 8 MiB are batch targets. One larger file gets a batch of its own. Review the per-file ledger for exclusions and parse failures.
 

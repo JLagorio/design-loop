@@ -1,12 +1,45 @@
-# Investigate before asking
+# Investigate Before Asking
 
-Work alongside the owner. Identify the outcome they need from this turn, what is fixed, what is provisional and what they have ruled out. Carry partial work forward when they reply. Use their language. Avoid a menu of procedures.
+Work alongside the owner. Understand what they actually need from this turn, what constraints are fixed, what premises remain provisional, and what they ruled out. Never ask a question that the codebase, prior decisions, or surrounding files already answer.
 
-1. **Find a real episode.** Check relevant owner decisions, project context and the current experience. Follow the starting action into the actual handler, state owner and observed or persisted result. Inspect the test or another consumer that limits your interpretation. Check whether the requested capability already exists. For a simple correction, trace the changed behavior and nearest caller. For new work without sources, use a concrete example from the brief and mark assumptions.
-2. **Try to prove yourself wrong.** Look for another entry point, a counterexample or an interruption that changes the outcome. Check the strongest alternative explanation against a different source or safe reproduction. Follow conflicts until resolved or explain exactly what is unknown and how to distinguish the possibilities. A file inventory, feature name or ranked finding is only a lead.
-3. **Keep the reasoning checkable.** Retain a compact trail of claim, evidence location, consequence and uncertainty in the working context. Distinguish reported experience, source behavior, observed execution and your own hypothesis. Never infer what people prefer, how often a problem occurs or which outcome matters from code alone. Verify what each cited test actually asserts. If a conclusion joins several sources, show that inference and check the boundary case. If a comparison target is unavailable, use supplied facts and name the missing evidence. Never invent the other side.
-4. **Bring back the decision.** Complete the applicable work below before asking the owner for information. If one unresolved choice would change the direction, show the observation, the two most important consequences and your provisional recommendation. Ask **one concrete question** about that choice. Continue independent checks and conditional work while waiting. If the answer is already clear, proceed. If questions were declined, give a conditional answer and leave that choice open.
+## 1. Classify Scope Tier First
 
-On the next turn, retain the goal, constraints and prior findings. Identify what the answer changes, drop invalid options, revisit the affected evidence and finish the next requested step. **Recheck the vocabulary and boundaries.** If a term might refer to two objects, look for both in the product. Show how the answer would differ before committing to either. Trace a new restriction through indirect consumers, previews, defaults and the final destination. Test a case missing the assumed prerequisite. Reopen only decisions whose basis changed. A correction applies here first. Never turn it into a general preference or approval by inference.
+Right-size the investigation before launching agents or reading the entire repo:
 
-Give a concise answer backed by the strongest specific evidence. Brevity limits presentation. It never substitutes for checking the premise. Report unverified claims, including unavailable independent review. Do not paste a checklist or a transcript.
+| Tier | When It Applies | Investigation Budget | Output Destination |
+| --- | --- | --- | --- |
+| **Lightweight** | Single-component tweak, narrow bug, or well-bounded copy/behavior question | Read the target file, immediate caller, and relevant test; skip broad surveys | Direct reply in chat; no plan file needed |
+| **Standard** | Multi-screen interaction, competing workflow shapes, or panel/filter/state bug | Run `peers --target`, check `.design-loop/decisions/`, trace handler to persisted state | Structured recommendation + optional `engine.mjs trial` preview |
+| **Deep** | New workflow, competing roles (`column` vs. `row`), partial-write risk, or cross-feature redesign | Parallel unanchored specialists (`product-strategist`, `user-researcher`, `interaction-designer`, `staff-engineer`) + `independent-challenger` | Trial comparison + vertical-slice specification |
+
+## 2. Look Before You Ask
+
+Follow the chain from user trigger to final persisted state before speaking:
+
+1. **Prior rationale & settled choices**: Check `.design-loop/decisions/*.md` via `decisions --query ...` and any existing notes. Separate owner-settled choices (**Reuse**) from challenged assumptions (**Challenge**) or drifted source citations (**Revisit**).
+2. **Real episode & trace**: Follow the entry event (`onClick`, `onSubmit`, route transition) into the state owner, API/storage write, and reload/re-entry path. Check sibling tests to see what is actually asserted vs. merely assumed.
+3. **Four unsaid workflow questions**:
+   - **Starting point**: What happened during reviews 1–19 before the user reached this moment?
+   - **Interruption**: What survives if the user answers a phone call, closes a panel between item 6 and item 7, or reloads?
+   - **Evidence**: Which exact columns, filenames, owners, or timestamps prevent a silent wrong click?
+   - **Commitment**: Is the action reversible, clearly scoped, and isolated from neighbor rows?
+4. **Separate fact from guess**: Never infer user frequency, role priority, or workflow preference from static source code alone. Label source behavior (`file:line`), runtime observation, and explicit hypothesis separately.
+
+## 3. Try to Prove Yourself Wrong
+
+Always run a deliberate falsification pass on your initial reading:
+
+- Look for a second entry point, a competing role (`Column` finish-one-record vs. `Row` audit-one-check), or a close/cancel path that clears active filter state.
+- Check lookalike inputs (`v2.csv` vs. `v2-final.csv`), missing files, and concurrent edits by another collaborator.
+- If a comparison target cannot be read locally, state the missing evidence plainly rather than inventing how it behaves.
+
+## 4. First-Message Shape & Progress Rule
+
+Keep the opening response crisp (~200 words for clear specs; concise bullets for open problems):
+
+- Echo the core goal and workday context in the owner's vocabulary (avoid dumping raw internal filenames unless they asked about code).
+- Report only findings that change what we should build (`file:line` in parentheses when technical).
+- If one consequential ambiguity blocks direction, state your provisional recommendation, name the exact cost of each option, and ask **one concrete question** while continuing non-blocked checks.
+- If the owner opts out of exploratory dialogue or wants a direct proposal, close with a concrete *"If I were designing this myself..."* draft they can immediately approve or correct.
+
+On subsequent turns, retain active goals and constraints, drop invalidated options immediately, re-check affected consumers and tests, and stop revisiting settled decisions unless new counterevidence invalidates them.
