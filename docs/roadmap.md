@@ -11,6 +11,7 @@
 | 2.0 | [Adaptive product partner](../skills/design-loop/references/partner.md) and independent critique | Try init, resolve a question, compare proposals, revisit a preference, then check the forecast counts on a new workflow. |
 | 2.0.1 | [One tag for brainstorming, comparison, strategy, diagnosis and planning](tagged-work.md) | Ask for a comparison and a plan without edits. Change one constraint and check which parts of the plan the assistant revisits. |
 | 2.0.2 | [Full Storybook setup and recovery](storybook-setup.md) | Start with three working stories. Check the rest of the inventory, excluded states, owner decisions, and both review rounds before accepting completion. |
+| 2.0.3 | [Proactive checks during UI work](peer-discovery.md) | Ask for an ordinary UI change. Check whether the agent finds another implementation, investigates styling and behavioral differences, and revises the plan when the evidence warrants it. |
 
 The planned 1.1 through 1.9 work is bundled into 2.0. This includes discovery, interactive questioning, information architecture, human factors, a ranked backlog, offline trials, scoped preference transfer, adversarial review and longitudinal evaluation. The [held-out checks](longitudinal.md) and [historical replay](temporal.md) separate simulated choices from actual outcomes.
 

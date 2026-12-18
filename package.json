@@ -1,6 +1,6 @@
 {
   "name": "design-loop",
-  "version": "2.0.3-rc.1",
+  "version": "2.0.3",
   "description": "Product discovery, design analysis, independently reviewed delivery and learning",
   "private": true,
   "type": "module",

@@ -1,6 +1,6 @@
-# Verification report · 2.0.3-rc.1
+# Verification report · 2.0.3
 
-The local [peer discovery preview](peer-discovery.md) passed 418 tests with no skips on Node 24, including the supported browser fixtures. The standalone, paired and historical evaluations also passed. A temporary Codex profile registered one skill, loaded the full guide and matched the shared control in the installed-engine test. A disposable Cerebro upgrade from 2.0.2 scanned 678 eligible files and preserved the product files. The paired planning probes and their limitations are described in the linked guide.
+The [peer discovery release](peer-discovery.md) passed 418 tests with no skips on Node 24, including the supported browser fixtures. The standalone, paired and historical evaluations also passed. A temporary Codex profile registered one skill, loaded the full guide and matched the shared control in the installed-engine test. A disposable Cerebro upgrade from 2.0.2 scanned 678 eligible files and preserved the product files. The paired planning probes and their limitations are described in the linked guide.
 
 ## 2.0.2 release
 

@@ -2,7 +2,7 @@
 
 An owner can ask “Help me plan a better way of linking records in the detail panel” or “Fix cancel in the assignee picker.” They should not have to ask for a design-system audit first. The host investigates the task, looks for related implementations, and uses any relevant differences to improve the work. One consequential choice goes back to the owner at a time.
 
-## What changed in the preview
+## What changed in 2.0.3
 
 The [installed guide](../skills/design-loop/references/peers.md) now loads during planning, discovery, implementation, and Storybook work. The host starts independent searches when permitted. One checks comparable implementations and possible reuse. The other tries to break the proposal in a real state or interaction. The host revisits the plan and acceptance tests when the evidence changes, then rechecks after related changes. A time budget or explicit scope limit still applies.
 
