@@ -3,6 +3,7 @@ import { lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { engineJson } from '../../design-loop/scripts/engine-json.mjs'
 
 const engine = fileURLToPath(new URL('../../design-loop/scripts/engine.mjs', import.meta.url))
 const templatePath = fileURLToPath(new URL('../templates/trial-spec.template.json', import.meta.url))
@@ -37,15 +38,11 @@ if (values.slug && /^[a-z0-9-]{2,48}$/i.test(values.slug)) {
   spec.slug = values.slug.toLowerCase()
 }
 
-let projectTokensCount = 0
-try {
-  const designOut = JSON.parse(
-    execFileSync(process.execPath, [engine, 'design', '--root', root, '--json'], { encoding: 'utf8', timeout: 15000 })
-  )
-  projectTokensCount = Array.isArray(designOut.tokens) ? designOut.tokens.length : 0
-} catch {
-  // Empty or non-CSS repos cleanly fall back to built-in accessible CSS tokens.
-}
+// The trial's own CSS tokens work without this, so a failed scan is reported and
+// does not stop the build. null means the tokens were not counted.
+const design = await engineJson(['design', '--root', root])
+const issues = design.error ? [`design check did not run: ${design.error}`] : []
+const projectTokensCount = design.error ? null : (design.value.tokens?.length ?? 0)
 
 const outRel = safeRel(values.out || `.design-loop/reports/${spec.slug}.trial-spec.json`)
 const absSpec = join(root, outRel)
@@ -61,6 +58,7 @@ if (values.build) {
 
 console.log(JSON.stringify({
   ok: true,
+  issues,
   slug: spec.slug,
   specPath: outRel,
   specWritten: values.build,

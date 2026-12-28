@@ -17,7 +17,7 @@ Fast coding models rationalize shortcuts under time or token pressure. Reject ev
 
 Before emitting `DONE`, verify all five questions strictly against fresh tool outputs in this session:
 1. Did `tsc` / typecheck and targeted tests run **after** your final edit (not before)?
-2. Did `scripts/craft-audit.mjs --root "$PRODUCT" --target "$FILE"` report `focusIssues: 0`, `contrastIssues: 0`, and zero unaddressed `filter-reset-on-close` findings?
+2. Did `scripts/craft-audit.mjs --root "$PRODUCT" --target "$FILE"` report an empty `issues` list, `focusIssues: 0`, `contrastIssues: 0`, and zero unaddressed `filter-reset-on-close` findings?
 3. Did you check `git diff` line by line to confirm zero stray edits, console logs, or swallowed catch blocks?
 4. Are all temporary trial HTML paths or workspace ledgers isolated cleanly inside `.design-loop/`?
 5. If anything could not be run, did you report it explicitly as pending/blocked rather than inferring a pass?

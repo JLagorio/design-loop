@@ -1,10 +1,8 @@
-import { execFileSync } from 'node:child_process'
 import { existsSync, lstatSync, realpathSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { engineJson } from '../../design-loop/scripts/engine-json.mjs'
 
-const engine = fileURLToPath(new URL('../../design-loop/scripts/engine.mjs', import.meta.url))
 const { values } = parseArgs({
   options: {
     root: { type: 'string' },
@@ -20,48 +18,43 @@ function canonicalRoot(input) {
   return realpathSync(dir)
 }
 
-function runEngine(args) {
-  try {
-    const out = execFileSync(process.execPath, [engine, ...args, '--json'], { encoding: 'utf8', timeout: 15000 })
-    return JSON.parse(out)
-  } catch {
-    return null
-  }
-}
-
 const root = canonicalRoot(values.root)
 const decisionsArgs = ['decisions', '--root', root]
 if (values.query) decisionsArgs.push('--query', values.query)
 if (values.target) decisionsArgs.push('--target', values.target)
 if (values.context) decisionsArgs.push('--context', values.context)
 
-const decisions = runEngine(decisionsArgs) ?? { ok: false, counts: { active: 0, stale: 0, retired: 0 } }
-const peersReport = values.target
-  ? runEngine(['peers', '--target', values.target, '--root', root])
-  : null
+const hasBaseline = existsSync(`${root}/.design-loop/audits/baseline.json`)
+const [decisions, peers, partner] = await Promise.all([
+  engineJson(decisionsArgs),
+  values.target ? engineJson(['peers', '--target', values.target, '--root', root]) : { value: null },
+  hasBaseline ? engineJson(['partner', '--root', root, '--next', '3']) : { value: null }
+])
 
-let workShapes = []
-if (existsSync(`${root}/.design-loop/audits/baseline.json`)) {
-  const partnerReport = runEngine(['partner', '--root', root, '--next', '3'])
-  if (Array.isArray(partnerReport?.workShapes)) {
-    workShapes = partnerReport.workShapes.map(w => ({
-      id: w.id,
-      columnSite: w.columnSite,
-      rowSite: w.rowSite,
-      question: w.question
-    }))
-  }
-}
+// null marks a section that could not be read. An empty list means it was
+// read and holds nothing.
+const issues = []
+if (decisions.error) issues.push(`decisions were not read: ${decisions.error}`)
+if (peers.error) issues.push(`peer check did not run: ${peers.error}`)
+if (partner.error) issues.push(`work shapes were not read: ${partner.error}`)
 
 console.log(JSON.stringify({
-  ok: true,
-  decisions: decisions.decisions ?? decisions.active ?? [],
-  decisionCounts: decisions.counts ?? null,
-  workShapes,
-  peerFindings: peersReport?.findings?.map(f => ({
+  ok: issues.length === 0,
+  issues,
+  decisions: decisions.error ? null : (decisions.value.decisions ?? decisions.value.active ?? []),
+  decisionCounts: decisions.value?.counts ?? null,
+  workShapes: partner.error ? null : (partner.value?.workShapes ?? []).map(w => ({
+    id: w.id,
+    columnSite: w.columnSite,
+    rowSite: w.rowSite,
+    question: w.question
+  })),
+  peerFindings: peers.error ? null : (peers.value?.findings ?? []).map(f => ({
     rule: f.rule,
     sites: f.sites,
     observation: f.observation
-  })) ?? []
+  }))
 }, null, 2))
+
+if (issues.length) process.exitCode = 1
 

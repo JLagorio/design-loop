@@ -6,6 +6,7 @@ When asked to critique an existing route, component library, or build, evaluate 
 
 Run `scripts/craft-audit.mjs` on every scoped target file first so mechanical defects surface cleanly before human heuristic scoring:
 - Contrast violations (`design.contrast`), focus suppression (`design.focus`), non-semantic clickables (`design.clickable`), arbitrary spacing/type/radius drift, `filter-reset-on-close`, `teammate-picker-drift`, and `work-shape-matrix`.
+- A non-empty `issues` list means a check did not run. Its counts are `null`, not zero. Fix the cause and rerun, or report the check as blocked.
 
 ## 2. Five Heuristic Dimensions
 

@@ -10,7 +10,7 @@ Run the lightweight context gatherer before asking the user anything:
 node "$SKILL_DIR/scripts/explore-context.mjs" --root "$PRODUCT" --target "$FILE" --query "terms"
 ```
 
-This pulls active `.design-loop/decisions/*.md` (`Reuse / Challenge / Revisit`), detected Column-vs-Row `workShapes`, and static `peers` findings (`teammate-picker-drift`, `filter-reset-on-close`, `work-shape-matrix`) in a single safe JSON payload.
+This pulls active `.design-loop/decisions/*.md` (`Reuse / Challenge / Revisit`), detected Column-vs-Row `workShapes`, and static `peers` findings (`teammate-picker-drift`, `filter-reset-on-close`, `work-shape-matrix`) in a single safe JSON payload. If `issues` is not empty, the sections it names are `null` because they could not be read. Don't treat them as empty.
 
 ## 2. Select Scope Tier
 
