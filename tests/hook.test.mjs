@@ -103,3 +103,58 @@ export function ReviewPanel() {
   assert.equal(ignored.stdout.trim(), '')
 })
 
+
+function editPayload(root, file) {
+  return JSON.stringify({ hook_event_name: 'PostToolUse', tool_input: { file_path: join(root, file) } })
+}
+
+function hookProject(t) {
+  const root = mkdtempSync(join(tmpdir(), 'dl-hook-report-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  mkdirSync(join(root, 'src'), { recursive: true })
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'hook-report-app', version: '1.0.0' }))
+  writeFileSync(join(root, 'src/App.tsx'), 'export const App = () => <p>Hello</p>\n')
+  return root
+}
+
+test('hook.mjs post-edit answers Claude Code with additionalContext because plain PostToolUse stdout is dropped', t => {
+  const root = hookProject(t)
+  writeFileSync(join(root, 'src/styles.css'), '.panel:focus { outline: none; }\n')
+  const res = spawnSync(process.execPath, [hookScript, 'post-edit', '--root', root], {
+    encoding: 'utf8',
+    input: editPayload(root, 'src/styles.css')
+  })
+  assert.equal(res.status, 0)
+  const { hookSpecificOutput } = JSON.parse(res.stdout)
+  assert.equal(hookSpecificOutput.hookEventName, 'PostToolUse')
+  assert.match(hookSpecificOutput.additionalContext, /design\.focus/)
+})
+
+test('hook.mjs post-edit is silent only when both checks ran', t => {
+  const root = hookProject(t)
+  const run = env => spawnSync(process.execPath, [hookScript, 'post-edit', '--root', root], {
+    encoding: 'utf8',
+    input: editPayload(root, 'src/App.tsx'),
+    env: { ...process.env, ...env }
+  })
+
+  const clean = run({})
+  assert.equal(clean.status, 0)
+  assert.equal(clean.stdout, '')
+
+  const slow = run({ DESIGN_LOOP_HOOK_TIMEOUT_MS: '1' })
+  assert.equal(slow.status, 0)
+  const slowText = JSON.parse(slow.stdout).hookSpecificOutput.additionalContext
+  assert.match(slowText, /src\/App\.tsx was not fully checked/)
+  assert.match(slowText, /peer check timed out/)
+  assert.match(slowText, /design check timed out/)
+
+  mkdirSync(join(root, '.design-loop'))
+  writeFileSync(join(root, '.design-loop/config.toml'), 'not = = toml\n')
+  const broken = run({})
+  assert.equal(broken.status, 0)
+  assert.match(
+    JSON.parse(broken.stdout).hookSpecificOutput.additionalContext,
+    /design check Malformed \.design-loop\/config\.toml/
+  )
+})

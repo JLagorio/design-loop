@@ -1,11 +1,10 @@
-import { spawnSync } from 'node:child_process'
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { engineJson, enginePath } from './engine-json.mjs'
 import { Records } from './records.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const enginePath = join(here, 'engine.mjs')
 
 const UI_EXT = /\.(?:[jt]sx?|css)$/i
 const NON_PROD = /(?:^|\/)(?:\.design-loop|node_modules|dist|build|coverage|__tests__|__mocks__|__fixtures__|tests?|specs?|e2e|cypress|stories|demos?)\/|\.(?:test|spec|e2e|cy|stories|story|demo)\./i
@@ -17,6 +16,16 @@ const PRIORITY_RULES = new Map([
   ['design.focus', 5],
   ['design.clickable', 6]
 ])
+
+// The two checks run together, so an edit waits for the slower one only.
+const DEFAULT_TIMEOUT = 15000
+// The engine declines tests, stories and excluded files. Nothing went wrong.
+const NOT_APPLICABLE = /^Choose (?:an indexed production source|a production file)/
+
+function hookTimeout() {
+  const ms = Number(process.env.DESIGN_LOOP_HOOK_TIMEOUT_MS)
+  return Number.isSafeInteger(ms) && ms > 0 ? ms : DEFAULT_TIMEOUT
+}
 
 function canonicalRoot(input) {
   const resolved = resolve(input || process.cwd())
@@ -40,22 +49,36 @@ function parseFlags(argv) {
   return { cmd, root, file }
 }
 
-function readStdinPath() {
-  if (process.stdin.isTTY) return ''
+const NO_INPUT = { path: '', event: '' }
+
+function readStdinInput() {
+  if (process.stdin.isTTY) return NO_INPUT
   try {
     const raw = readFileSync(0, 'utf8').trim()
-    if (!raw) return ''
+    if (!raw) return NO_INPUT
     const parsed = JSON.parse(raw)
-    return (
-      parsed?.tool_input?.file_path ||
-      parsed?.tool_input?.path ||
-      parsed?.file_path ||
-      parsed?.path ||
-      ''
-    )
+    return {
+      path:
+        parsed?.tool_input?.file_path ||
+        parsed?.tool_input?.path ||
+        parsed?.file_path ||
+        parsed?.path ||
+        '',
+      event: parsed?.hook_event_name || ''
+    }
   } catch {
-    return ''
+    return NO_INPUT
   }
+}
+
+// Claude Code drops plain stdout from PostToolUse hooks. Only additionalContext
+// reaches the agent. Other hosts and direct runs keep plain text.
+function report(text, event) {
+  console.log(
+    event === 'PostToolUse'
+      ? JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: text } })
+      : text
+  )
 }
 
 function runSessionStart(root) {
@@ -116,53 +139,45 @@ function resolveTargetRelative(root, rawFile) {
   return rel
 }
 
-function runPostEdit(root, rawFile) {
-  const inputPath = rawFile || readStdinPath()
-  const rel = resolveTargetRelative(root, inputPath)
+async function runPostEdit(root, rawFile) {
+  const input = rawFile ? { path: rawFile, event: '' } : readStdinInput()
+  const rel = resolveTargetRelative(root, input.path)
   if (!rel || !existsSync(enginePath)) return
 
+  const timeout = hookTimeout()
+  const [peers, design] = await Promise.all([
+    engineJson(['peers', '--target', rel, '--root', root], { timeout }),
+    engineJson(['design', '--root', root], { timeout })
+  ])
+
   const warnings = []
-  const peerRun = spawnSync(
-    process.execPath,
-    [enginePath, 'peers', '--target', rel, '--root', root, '--json'],
-    { encoding: 'utf8', timeout: 8000 }
-  )
-  if (peerRun.status === 0 && peerRun.stdout) {
-    try {
-      const parsed = JSON.parse(peerRun.stdout)
-      for (const f of parsed.findings || []) {
-        warnings.push({
-          rank: PRIORITY_RULES.get(f.rule) ?? 20,
-          text: `[design-loop] ${f.rule} in ${rel}: ${f.observation}`
-        })
-      }
-    } catch {
-      // Ignore parse failures cleanly
-    }
+  for (const f of peers.value?.findings || []) {
+    warnings.push({
+      rank: PRIORITY_RULES.get(f.rule) ?? 20,
+      text: `[design-loop] ${f.rule} in ${rel}: ${f.observation}`
+    })
+  }
+  for (const f of design.value?.findings || []) {
+    if (f.file !== rel) continue
+    if (!PRIORITY_RULES.has(f.rule) && warnings.length >= 2) continue
+    warnings.push({
+      rank: PRIORITY_RULES.get(f.rule) ?? 30,
+      text: `[design-loop] ${f.rule} at ${rel}:${f.line}: ${f.message}`
+    })
   }
 
-  const designRun = spawnSync(
-    process.execPath,
-    [enginePath, 'design', '--root', root, '--json'],
-    { encoding: 'utf8', timeout: 8000 }
-  )
-  if (designRun.status === 0 && designRun.stdout) {
-    try {
-      const parsed = JSON.parse(designRun.stdout)
-      for (const f of parsed.findings || []) {
-        if (f.file !== rel) continue
-        if (!PRIORITY_RULES.has(f.rule) && warnings.length >= 2) continue
-        warnings.push({
-          rank: PRIORITY_RULES.get(f.rule) ?? 30,
-          text: `[design-loop] ${f.rule} at ${rel}:${f.line}: ${f.message}`
-        })
-      }
-    } catch {
-      // Ignore parse failures cleanly
-    }
+  // Silence means both checks ran and found nothing. Say so when one did not.
+  const lines = []
+  const unfinished = []
+  if (peers.error && !NOT_APPLICABLE.test(peers.error)) unfinished.push(`peer check ${peers.error}`)
+  if (design.error) unfinished.push(`design check ${design.error}`)
+  if (unfinished.length) {
+    lines.push(
+      `[design-loop] ${rel} was not fully checked (${unfinished.join('; ')}). This is not a clean result. ` +
+      `Before calling the UI done, run: node ${JSON.stringify(join(here, '../../dl-craft/scripts/craft-audit.mjs'))} --root ${JSON.stringify(root)} --target ${JSON.stringify(rel)}`
+    )
   }
 
-  if (!warnings.length) return
   warnings.sort((a, b) => a.rank - b.rank)
   const seen = new Set()
   const top = []
@@ -172,14 +187,15 @@ function runPostEdit(root, rawFile) {
     top.push(w.text)
     if (top.length >= 3) break
   }
-  console.log(top.join('\n'))
+  lines.push(...top)
+  if (lines.length) report(lines.join('\n'), input.event)
 }
 
 const { cmd, root: rawRoot, file } = parseFlags(process.argv.slice(2))
 const root = canonicalRoot(rawRoot)
 if (root) {
   if (cmd === 'session-start') runSessionStart(root)
-  else if (cmd === 'post-edit') runPostEdit(root, file)
+  else if (cmd === 'post-edit') await runPostEdit(root, file)
 }
 process.exit(0)
 

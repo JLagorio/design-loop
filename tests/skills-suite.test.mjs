@@ -136,3 +136,62 @@ test('all six modular skill helper scripts run cleanly with structured JSON and 
   assert.deepEqual(compoundJson.activeIds, ['split-assessment-choice'])
   assert.equal(compoundJson.evaluation.counts.challenge, 1)
 })
+
+function runNodeJson(script, args) {
+  const res = spawnSync(process.execPath, [join(process.cwd(), script), ...args], {
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024
+  })
+  return { status: res.status, json: JSON.parse(res.stdout) }
+}
+
+test('helper scripts report a check that could not run instead of a clean result', t => {
+  const { root, put } = setupProject(t)
+  put('.design-loop/config.toml', 'not = = toml\n')
+  put('.design-loop/audits/baseline.json', '{}')
+  const target = 'src/Assessments/AssessmentDetail.tsx'
+
+  const craft = runNodeJson('skills/dl-craft/scripts/craft-audit.mjs', ['--root', root, '--target', target])
+  assert.equal(craft.status, 1)
+  assert.equal(craft.json.ok, false)
+  assert.ok(craft.json.issues.some(i => /design check did not run: Malformed/.test(i)))
+  assert.equal(craft.json.tokensCount, null)
+  assert.equal(craft.json.counts.focusIssues, null)
+
+  const explore = runNodeJson('skills/dl-explore/scripts/explore-context.mjs', ['--root', root, '--target', target])
+  assert.equal(explore.status, 1)
+  assert.equal(explore.json.ok, false)
+  assert.ok(explore.json.issues.some(i => i.startsWith('work shapes were not read: ')))
+  assert.equal(explore.json.workShapes, null)
+
+  const trial = runNodeJson('skills/dl-trial/scripts/make-trial-spec.mjs', ['--root', root])
+  assert.equal(trial.status, 0)
+  assert.equal(trial.json.projectTokensDetected, null)
+  assert.match(trial.json.issues[0], /^design check did not run: /)
+})
+
+test('craft-audit.mjs reports a peer check that could not run', t => {
+  const { root, put } = setupProject(t)
+  put('src/tokens.css', ':root { --dl-accent: #1d4ed8; }\n')
+  const craft = runNodeJson('skills/dl-craft/scripts/craft-audit.mjs', ['--root', root, '--target', 'src/Missing.tsx'])
+  assert.equal(craft.status, 1)
+  assert.equal(craft.json.ok, false)
+  assert.equal(craft.json.counts.focusIssues, 0)
+  assert.equal(craft.json.counts.workflowPeerDrift, null)
+})
+
+test('craft-audit.mjs reads design output larger than the 1 MiB child process default', t => {
+  const { root, put } = setupProject(t)
+  const rules = Array.from({ length: 9000 }, (_, i) => `.control-${i}:focus { outline: none; }`)
+  put('src/large.css', rules.join('\n') + '\n')
+  const raw = spawnSync(
+    process.execPath,
+    [join(process.cwd(), 'skills/design-loop/scripts/engine.mjs'), 'design', '--root', root, '--json'],
+    { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }
+  )
+  assert.ok(raw.stdout.length > 1024 * 1024, `fixture must exceed 1 MiB, got ${raw.stdout.length}`)
+  const craft = runNodeJson('skills/dl-craft/scripts/craft-audit.mjs', ['--root', root])
+  assert.equal(craft.status, 0)
+  assert.deepEqual(craft.json.issues, [])
+  assert.ok(craft.json.counts.focusIssues > 0)
+})
